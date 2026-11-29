@@ -353,6 +353,7 @@ export type ErrorPago = "OPERACION_REPETIDA" | "IMAGEN_REPETIDA" | "MONTO_INVALI
 
 /** Un contrato activo tal como lo ve el cliente en la consulta pública. */
 export interface ContratoPublico {
+  /** "PRÉSTAMO" en un préstamo de dinero (la base lo pone así: no tiene placa) */
   placa: string | null;
   cuota: number;
   frecuencia: Frecuencia;

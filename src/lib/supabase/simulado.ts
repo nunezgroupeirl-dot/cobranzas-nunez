@@ -1062,8 +1062,9 @@ export function crearDatosSimulados(): Datos {
             .slice(0, 12);
           let despues = 0; // lo pagado después de cada pago
           return {
-            placa: s.motos.find((m) => m.id === con.moto_id)?.placa ?? null,
-            tramite: !!s.motos.find((m) => m.id === con.moto_id)?.placa_tramite,
+            // igual que consulta_publica_datos en la base: un préstamo de dinero dice "PRÉSTAMO" en lugar de placa
+            placa: con.tipo === "prestamo" ? "PRÉSTAMO" : (s.motos.find((m) => m.id === con.moto_id)?.placa ?? null),
+            tramite: con.tipo !== "prestamo" && !!s.motos.find((m) => m.id === con.moto_id)?.placa_tramite,
             cuota: con.monto_cuota,
             frecuencia: con.frecuencia ?? "semanal",
             nro_cuotas: con.nro_cuotas,

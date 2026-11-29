@@ -74,13 +74,30 @@ function PlanDePago({ c }: { c: ContratoPublico }) {
   );
 }
 
+/** La base marca el préstamo de dinero con "PRÉSTAMO" en lugar de placa (no tiene vehículo). */
+const esPrestamo = (c: ContratoPublico) => c.placa === "PRÉSTAMO";
+
+const contar = (n: number, una: string, varias: string) => `${n} ${n === 1 ? una : varias}`;
+
+/** "1 moto y 1 préstamo", "2 motos", "2 préstamos": lo que tiene el cliente, separando motos y préstamos. */
+function queTiene(contratos: ContratoPublico[]): string {
+  const prestamos = contratos.filter(esPrestamo).length;
+  const motos = contratos.length - prestamos;
+  const partes = [motos > 0 && contar(motos, "moto", "motos"), prestamos > 0 && contar(prestamos, "préstamo", "préstamos")].filter(Boolean);
+  return partes.join(" y ");
+}
+
 function TarjetaContrato({ c }: { c: ContratoPublico }) {
   const alDia = c.deuda === 0;
   const avance = c.total > 0 ? Math.min(100, Math.round((c.pagado / c.total) * 100)) : 0;
   return (
     <section className="overflow-hidden rounded-2xl border border-borde bg-superficie">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-borde px-5 py-4">
-        <Placa placa={c.placa} tramite={c.tramite} tamano="grande" />
+        {esPrestamo(c) ? (
+          <span className="font-display text-2xl leading-none font-bold text-marca-oscura uppercase">Préstamo de dinero</span>
+        ) : (
+          <Placa placa={c.placa} tramite={c.tramite} tamano="grande" />
+        )}
         <EtiquetaSemaforo color={colorPorSemanas(c.semanas_atraso)} semanas={c.semanas_atraso} frecuencia={c.frecuencia} grande />
       </div>
       <PlanDePago c={c} />
@@ -226,12 +243,13 @@ export default function PaginaConsulta() {
               <p className="text-2xl font-bold">Hola, {resultado.nombre}</p>
               {resultado.contratos.length > 1 && (
                 <p className="num mt-1 text-lg">
-                  Tienes {resultado.contratos.length} motos. Deuda total: <b className={total > 0 ? "text-rojo" : "text-verde"}>{formatoSoles(total)}</b>
+                  Tienes {queTiene(resultado.contratos)}. Deuda total: <b className={total > 0 ? "text-rojo" : "text-verde"}>{formatoSoles(total)}</b>
                 </p>
               )}
             </div>
-            {resultado.contratos.map((c) => (
-              <TarjetaContrato key={c.placa} c={c} />
+            {resultado.contratos.map((c, i) => (
+              // dos préstamos tienen la misma "placa" (PRÉSTAMO): la posición la hace única
+              <TarjetaContrato key={`${c.placa ?? "sin-placa"}-${i}`} c={c} />
             ))}
             <p className="px-1 text-sm text-tenue">
               Lo que pagaste hoy puede tardar en aparecer hasta que la oficina lo registre. Lo pagado después de medianoche cuenta para el día siguiente.
