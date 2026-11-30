@@ -77,14 +77,38 @@ function PlanDePago({ c }: { c: ContratoPublico }) {
 /** La base marca el préstamo de dinero con "PRÉSTAMO" en lugar de placa (no tiene vehículo). */
 const esPrestamo = (c: ContratoPublico) => c.placa === "PRÉSTAMO";
 
-const contar = (n: number, una: string, varias: string) => `${n} ${n === 1 ? una : varias}`;
+/** Tipo de la ficha del vehículo → cómo se dice en singular y plural. Sin tipo (u "Otro"): "vehículo". */
+const NOMBRE_TIPO: Record<string, [string, string]> = {
+  mototaxi: ["mototaxi", "mototaxis"],
+  trimoto: ["mototaxi", "mototaxis"],
+  lineal: ["moto lineal", "motos lineales"],
+  scooter: ["scooter", "scooters"],
+  auto: ["auto", "autos"],
+  camioneta: ["camioneta", "camionetas"],
+  combi: ["combi", "combis"],
+  minivan: ["minivan", "minivanes"],
+};
+const VEHICULO: [string, string] = ["vehículo", "vehículos"];
+const PRESTAMO: [string, string] = ["préstamo", "préstamos"];
 
-/** "1 moto y 1 préstamo", "2 motos", "2 préstamos": lo que tiene el cliente, separando motos y préstamos. */
+/** Cómo se nombra cada contrato al contarlos: por su tipo de vehículo, o "préstamo". */
+const nombreDe = (c: ContratoPublico): [string, string] =>
+  esPrestamo(c) ? PRESTAMO : (NOMBRE_TIPO[(c.tipo_vehiculo ?? "").trim().toLowerCase()] ?? VEHICULO);
+
+/**
+ * Lo que tiene el cliente, contado por tipo y en el orden en que los registró:
+ * "3 mototaxis y 1 auto", "1 mototaxi y 1 préstamo", "2 autos, 1 moto lineal y 1 préstamo".
+ */
 function queTiene(contratos: ContratoPublico[]): string {
-  const prestamos = contratos.filter(esPrestamo).length;
-  const motos = contratos.length - prestamos;
-  const partes = [motos > 0 && contar(motos, "moto", "motos"), prestamos > 0 && contar(prestamos, "préstamo", "préstamos")].filter(Boolean);
-  return partes.join(" y ");
+  const grupos = new Map<string, { n: number; nombre: [string, string] }>();
+  for (const c of contratos) {
+    const nombre = nombreDe(c);
+    const g = grupos.get(nombre[0]) ?? { n: 0, nombre };
+    g.n++;
+    grupos.set(nombre[0], g);
+  }
+  const partes = [...grupos.values()].map(({ n, nombre: [una, varias] }) => `${n} ${n === 1 ? una : varias}`);
+  return partes.length > 1 ? `${partes.slice(0, -1).join(", ")} y ${partes[partes.length - 1]}` : (partes[0] ?? "");
 }
 
 function TarjetaContrato({ c }: { c: ContratoPublico }) {
@@ -96,7 +120,11 @@ function TarjetaContrato({ c }: { c: ContratoPublico }) {
         {esPrestamo(c) ? (
           <span className="font-display text-2xl leading-none font-bold text-marca-oscura uppercase">Préstamo de dinero</span>
         ) : (
-          <Placa placa={c.placa} tramite={c.tramite} tamano="grande" />
+          <span className="flex flex-wrap items-center gap-3">
+            <Placa placa={c.placa} tramite={c.tramite} tamano="grande" />
+            {/* el tipo que tiene registrado ("Mototaxi", "Auto"…), para que reconozca cuál es */}
+            {c.tipo_vehiculo && c.tipo_vehiculo.toLowerCase() !== "otro" && <span className="text-lg font-semibold text-tenue">{c.tipo_vehiculo}</span>}
+          </span>
         )}
         <EtiquetaSemaforo color={colorPorSemanas(c.semanas_atraso)} semanas={c.semanas_atraso} frecuencia={c.frecuencia} grande />
       </div>

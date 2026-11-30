@@ -5,6 +5,19 @@ import { EtiquetaSemaforo, OtrasPlacas, TituloPagina, Placa, textoDocumento } fr
 import type { EstadoCliente } from "@/types/database";
 import { claveBusqueda, coincide, normalizar } from "../../clientes/_componentes/buscar";
 
+/** Cómo se llama cada contrato de un cliente con varios: "Vehículo 1", "Vehículo 2", "Préstamo"… */
+export interface InfoVehiculo {
+  /** orden en que se registró entre todos sus contratos activos */
+  numero: number;
+  /** cuántos contratos activos tiene el cliente */
+  total: number;
+  /** "Vehículo 1" o "Préstamo" ("Préstamo 1, 2…" si tiene varios) */
+  titulo: string;
+  prestamo: boolean;
+  /** tipo y marca del vehículo ("Mototaxi TVS"); vacío en un préstamo */
+  descripcion: string;
+}
+
 /** Paso 1 de Registrar pago: buscar al cliente por nombre, DNI o placa. */
 export function BuscarContrato({
   estados,
@@ -12,8 +25,8 @@ export function BuscarContrato({
   alElegir,
 }: {
   estados: EstadoCliente[];
-  /** con varios vehículos: "Vehículo 1, 2…" y su tipo/marca, para no confundirlos */
-  vehiculos?: Map<string, { numero: number; total: number; descripcion: string }>;
+  /** con varios contratos: "Vehículo 1, 2…" o "Préstamo" y su tipo/marca, para no confundirlos */
+  vehiculos?: Map<string, InfoVehiculo>;
   alElegir: (contratoId: string) => void;
 }) {
   const empresa = useEmpresa();
@@ -59,7 +72,7 @@ export function BuscarContrato({
                 <span className="text-sm text-tenue">
                   {(vehiculos?.get(e.contrato_id)?.total ?? 1) > 1 && (
                     <b className="text-marca">
-                      Vehículo {vehiculos?.get(e.contrato_id)?.numero}
+                      {vehiculos?.get(e.contrato_id)?.titulo}
                       {vehiculos?.get(e.contrato_id)?.descripcion ? ` (${vehiculos.get(e.contrato_id)?.descripcion})` : ""} ·{" "}
                     </b>
                   )}

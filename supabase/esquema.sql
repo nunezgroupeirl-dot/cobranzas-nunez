@@ -1643,6 +1643,7 @@ as $$
   contratos as (
     select co.id, co.monto_cuota, co.frecuencia, co.creado_en, co.nro_cuotas,
            case when co.tipo = 'prestamo' then 'PRÉSTAMO' else m.placa end as placa, m.placa_tramite,
+           case when co.tipo = 'prestamo' then null else m.tipo end as tipo_vehiculo,
            (select sum(cu.monto) from public.cuotas cu where cu.contrato_id = co.id) as total,
            (select sum(cu.monto_pagado) from public.cuotas cu where cu.contrato_id = co.id) as pagado
     from cliente c
@@ -1657,6 +1658,7 @@ as $$
     'contratos', (
       select jsonb_agg(jsonb_build_object(
         'placa', k.placa,
+        'tipo_vehiculo', k.tipo_vehiculo,
         'cuota', k.monto_cuota,
         'frecuencia', k.frecuencia,
         'nro_cuotas', k.nro_cuotas,

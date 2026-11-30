@@ -355,6 +355,8 @@ export type ErrorPago = "OPERACION_REPETIDA" | "IMAGEN_REPETIDA" | "MONTO_INVALI
 export interface ContratoPublico {
   /** "PRÉSTAMO" en un préstamo de dinero (la base lo pone así: no tiene placa) */
   placa: string | null;
+  /** tipo registrado del vehículo ("Mototaxi", "Auto", "Lineal"…); null en un préstamo */
+  tipo_vehiculo?: string | null;
   cuota: number;
   frecuencia: Frecuencia;
   /** cuántas cuotas tiene el contrato (para "S/ 379.40 × 52 semanas · 12 meses") */

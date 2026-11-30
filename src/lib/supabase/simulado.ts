@@ -1065,6 +1065,7 @@ export function crearDatosSimulados(): Datos {
             // igual que consulta_publica_datos en la base: un préstamo de dinero dice "PRÉSTAMO" en lugar de placa
             placa: con.tipo === "prestamo" ? "PRÉSTAMO" : (s.motos.find((m) => m.id === con.moto_id)?.placa ?? null),
             tramite: con.tipo !== "prestamo" && !!s.motos.find((m) => m.id === con.moto_id)?.placa_tramite,
+            tipo_vehiculo: con.tipo === "prestamo" ? null : (s.motos.find((m) => m.id === con.moto_id)?.tipo ?? null),
             cuota: con.monto_cuota,
             frecuencia: con.frecuencia ?? "semanal",
             nro_cuotas: con.nro_cuotas,
