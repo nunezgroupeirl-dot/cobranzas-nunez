@@ -8,7 +8,7 @@ import { DIAS_ATRAS_TRABAJADOR, sumarDias } from "@/lib/supabase/reglas";
 import { Aviso, Boton, Campo, Cargando, EtiquetaSemaforo, NOMBRE_MEDIO, OpcionesBoton, OtrasPlacas, Placa, Selector, Tarjeta, TituloPagina, formatoSoles, hoyLima, mensajeDeError, useCarga } from "@/components/ui";
 import { borrarFoto, prepararFotoPago } from "@/lib/fotos";
 import type { Contrato, EstadoCliente, MedioPago, RegistrarPagoResultado } from "@/types/database";
-import { BuscarContrato } from "../_componentes/BuscarContrato";
+import { BuscarContrato, type InfoVehiculo } from "../_componentes/BuscarContrato";
 import { FotoComprobante } from "../_componentes/FotoComprobante";
 import { PagoRegistrado } from "../_componentes/PagoRegistrado";
 import { ResumenCliente } from "../_componentes/ResumenCliente";
@@ -58,18 +58,26 @@ export default function RegistrarPago() {
 
   const { datos: info, cargando, recargar } = useCarga(async () => {
     const [estados, cuentas, contratos, motos] = await Promise.all([datos.estadoClientes(), datos.cuentas(), datos.contratos(), datos.motos()]);
-    // cliente con varios vehículos: "Vehículo 1, 2…" en el orden en que se registraron (como en su ficha)
+    // cliente con varios contratos: "Vehículo 1, 2…" en el orden en que se registraron (como en su ficha);
+    // los préstamos de dinero no cuentan como vehículo: se llaman "Préstamo" ("Préstamo 1, 2…" si tiene varios)
     const motoPorId = new Map(motos.map((m) => [m.id, m]));
-    const vehiculos = new Map<string, { numero: number; total: number; descripcion: string }>();
+    const vehiculos = new Map<string, InfoVehiculo>();
     const porCliente = new Map<string, Contrato[]>();
     for (const c of contratos.filter((x) => x.estado === "activo").sort((a, b) => a.creado_en.localeCompare(b.creado_en)))
       porCliente.set(c.cliente_id, [...(porCliente.get(c.cliente_id) ?? []), c]);
-    for (const lista of porCliente.values())
+    for (const lista of porCliente.values()) {
+      const esPrestamo = (c: Contrato) => (c.tipo ?? "vehiculo") === "prestamo";
+      const nPrestamos = lista.filter(esPrestamo).length;
+      let nVehiculo = 0;
+      let nPrestamo = 0;
       lista.forEach((c, i) => {
+        const prestamo = esPrestamo(c);
         const m = motoPorId.get(c.moto_id);
-        const descripcion = (c.tipo ?? "vehiculo") === "prestamo" ? "Préstamo" : [m?.tipo, m?.marca].filter(Boolean).join(" ");
-        vehiculos.set(c.id, { numero: i + 1, total: lista.length, descripcion });
+        const titulo = prestamo ? (nPrestamos > 1 ? `Préstamo ${++nPrestamo}` : "Préstamo") : `Vehículo ${++nVehiculo}`;
+        const descripcion = prestamo ? "" : [m?.tipo, m?.marca].filter(Boolean).join(" ");
+        vehiculos.set(c.id, { numero: i + 1, total: lista.length, titulo, prestamo, descripcion });
       });
+    }
     return { estados, cuentas, vehiculos };
   }, [datos]);
 
@@ -317,15 +325,26 @@ function ElegirVehiculo({
 }: {
   actual: EstadoCliente;
   delCliente: EstadoCliente[];
-  vehiculos?: Map<string, { numero: number; total: number; descripcion: string }>;
+  vehiculos?: Map<string, InfoVehiculo>;
   alElegir: (contratoId: string) => void;
 }) {
   if (delCliente.length < 2) return null;
   const orden = [...delCliente].sort((a, b) => (vehiculos?.get(a.contrato_id)?.numero ?? 0) - (vehiculos?.get(b.contrato_id)?.numero ?? 0));
+  const prestamos = delCliente.filter((e) => vehiculos?.get(e.contrato_id)?.prestamo ?? e.tipo === "prestamo").length;
+  const nVehiculos = delCliente.length - prestamos;
+  // "1 vehículo y 1 préstamo", "2 vehículos", "2 préstamos"
+  const queTiene = [
+    nVehiculos > 0 && `${nVehiculos} ${nVehiculos === 1 ? "vehículo" : "vehículos"}`,
+    prestamos > 0 && `${prestamos} ${prestamos === 1 ? "préstamo" : "préstamos"}`,
+  ]
+    .filter(Boolean)
+    .join(" y ");
   return (
-    <section className="rounded-2xl border-2 border-marca bg-marca-suave/50 p-4" aria-label="Vehículo del pago">
-      <p className="font-bold">¿De qué vehículo es este pago?</p>
-      <p className="mb-3 text-sm text-tenue">{actual.cliente.split(" ")[0]} tiene {delCliente.length} vehículos. Cada uno tiene su propio cronograma.</p>
+    <section className="rounded-2xl border-2 border-marca bg-marca-suave/50 p-4" aria-label="Vehículo o préstamo del pago">
+      <p className="font-bold">{prestamos > 0 ? "¿De cuál es este pago?" : "¿De qué vehículo es este pago?"}</p>
+      <p className="mb-3 text-sm text-tenue">
+        {actual.cliente.split(" ")[0]} tiene {queTiene}. Cada uno tiene su propio cronograma.
+      </p>
       <div role="radiogroup" className="grid gap-2 sm:grid-cols-2">
         {orden.map((e) => {
           const v = vehiculos?.get(e.contrato_id);
@@ -341,15 +360,19 @@ function ElegirVehiculo({
             >
               <span className="flex w-full items-center justify-between gap-2">
                 <span className="font-bold">
-                  {elegido ? "● " : "○ "}Vehículo {v?.numero ?? ""}
+                  {elegido ? "● " : "○ "}
+                  {v?.titulo ?? (e.tipo === "prestamo" ? "Préstamo" : "Vehículo")}
                 </span>
                 <EtiquetaSemaforo color={e.color} semanas={e.semanas_atraso} frecuencia={e.frecuencia} />
               </span>
-              <span className="flex flex-wrap items-center gap-2 text-sm">
-                <Placa placa={e.placa} tamano="chico" />
-                <OtrasPlacas placas={e.otras_placas} />
-                {v?.descripcion && <span className="text-tenue">{v.descripcion}</span>}
-              </span>
+              {/* el préstamo no tiene placa ni vehículo: su título ya dice "Préstamo" */}
+              {!(v?.prestamo ?? e.tipo === "prestamo") && (
+                <span className="flex flex-wrap items-center gap-2 text-sm">
+                  <Placa placa={e.placa} tamano="chico" />
+                  <OtrasPlacas placas={e.otras_placas} />
+                  {v?.descripcion && <span className="text-tenue">{v.descripcion}</span>}
+                </span>
+              )}
               <span className="text-sm">
                 Cuota <b className="num">{formatoSoles(e.cuota)}</b>
                 {e.deuda > 0 && (
