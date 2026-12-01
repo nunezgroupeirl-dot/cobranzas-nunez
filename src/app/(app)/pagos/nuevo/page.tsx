@@ -294,7 +294,7 @@ export default function RegistrarPago() {
                 onChange={(e) => setFecha(e.target.value)}
                 error={errores.fecha}
                 obligatorio
-                ayuda={`Después de medianoche (12:00 a.m.) cuenta para el día siguiente.${esAdmin ? "" : ` Hasta ${DIAS_ATRAS_TRABAJADOR} días atrás; más antiguo, pídeselo a un administrador.`}`}
+                ayuda={esAdmin ? "Elige el día en que el cliente pagó." : `Elige el día en que el cliente pagó: hoy o hasta ${DIAS_ATRAS_TRABAJADOR} días atrás. Si pagó antes, pídele a un administrador que lo registre.`}
               />
             </div>
           </Tarjeta>
