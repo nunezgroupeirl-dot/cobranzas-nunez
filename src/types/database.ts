@@ -150,6 +150,7 @@ export interface Contrato {
   cerrado_motivo: string | null;
   creado_en: string;
   documento?: Record<string, string> | null; // datos del contrato impreso llenados en la página
+  recordatorio_en?: string | null; // cuándo se le envió el último recordatorio de WhatsApp
 }
 
 export type EstadoCuota = "pagada_a_tiempo" | "pagada_con_atraso" | "vencida" | "pendiente";
@@ -218,6 +219,8 @@ export interface EstadoCliente {
   inmovilizar?: boolean;
   /** cada cuánto paga: diario, semanal, quincenal o mensual (para el recordatorio de WhatsApp) */
   frecuencia?: Frecuencia;
+  /** cuándo se le envió el último recordatorio de WhatsApp (para saber a quién ya se contactó) */
+  recordatorio_en?: string | null;
 }
 
 /** v_morosos: igual a v_estado_cliente, solo con atraso, de más a menos semanas */

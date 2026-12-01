@@ -320,6 +320,7 @@ function estadoClientes(s: Estado): EstadoCliente[] {
         vencida_desde: r.vencida_desde,
         inmovilizar: (con.tipo ?? "vehiculo") === "vehiculo" && !!r.vencida_desde && r.vencida_desde < sumarDias(hoy, -DIAS_INMOVILIZAR),
         frecuencia: con.frecuencia ?? "semanal",
+        recordatorio_en: con.recordatorio_en ?? null,
       };
     });
 }
@@ -1036,6 +1037,16 @@ export function crearDatosSimulados(): Datos {
       p.fecha_pago = fecha;
       actualizarEstadoContrato(s, p.contrato_id);
       guardar(s);
+    },
+    async marcarRecordatorio(contratoId) {
+      await pausa();
+      const s = leer();
+      exigirAdmin(s);
+      const con = s.contratos.find((x) => x.id === contratoId);
+      if (con) {
+        con.recordatorio_en = new Date().toISOString();
+        guardar(s);
+      }
     },
 
     async consultaPublica(dni) {

@@ -554,6 +554,9 @@ export function crearDatosReales(): Datos {
     async editarFechaPago(pagoId, fecha) {
       lanzar((await sb.rpc("editar_fecha_pago", { p_pago_id: pagoId, p_fecha: fecha })).error);
     },
+    async marcarRecordatorio(contratoId) {
+      lanzar((await sb.rpc("marcar_recordatorio", { p_contrato_id: contratoId })).error);
+    },
 
     /* ---------------- consulta pública ---------------- */
     async consultaPublica(dni) {

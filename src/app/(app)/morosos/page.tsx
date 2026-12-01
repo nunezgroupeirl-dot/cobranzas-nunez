@@ -17,7 +17,20 @@ export default function PaginaMorosos() {
     if (new URLSearchParams(window.location.search).get("filtro") === "inmovilizar") setColor("inmovilizar");
   }, []);
   const [aviso, setAviso] = useState<string | null>(null);
-  const { datos: morosos, cargando, error } = useCarga(() => datos.morosos(), [datos]);
+  const { datos: morosos, cargando, error, recargar } = useCarga(() => datos.morosos(), [datos]);
+
+  // Al tocar "Enviar WhatsApp" se marca al cliente como contactado (con fecha) para saber a quién ya se le escribió.
+  const marcarEnviado = (contratoId: string) => {
+    datos.marcarRecordatorio(contratoId).then(recargar).catch(() => {});
+  };
+  // "hoy", "ayer" o la fecha en que se le envió el recordatorio.
+  const textoEnviado = (iso: string) => {
+    const dia = new Date(iso).toLocaleDateString("en-CA", { timeZone: "America/Lima" });
+    const hoy = hoyLima();
+    if (dia === hoy) return "hoy";
+    const ayer = new Date(Date.parse(hoy) - 86400000).toISOString().slice(0, 10);
+    return dia === ayer ? "ayer" : `el ${dia.split("-").reverse().join("/")}`;
+  };
 
   const lista = useMemo(() => filtrarPorEmpresa(morosos ?? [], empresa).filter((m) => !color || (color === "inmovilizar" ? m.inmovilizar : m.color === color)), [morosos, empresa, color]);
   const paraInmovilizar = useMemo(() => filtrarPorEmpresa(morosos ?? [], empresa).filter((m) => m.inmovilizar).length, [morosos, empresa]);
@@ -102,12 +115,18 @@ export default function PaginaMorosos() {
                   href={enlaceWhatsApp(texto, n)}
                   target="_blank"
                   rel="noreferrer"
+                  onClick={() => marcarEnviado(m.contrato_id)}
                   className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-verde px-3 text-sm font-semibold whitespace-nowrap text-white shadow-sm transition select-none hover:brightness-95"
                 >
                   💬 Enviar WhatsApp
                 </a>
               </span>
             ))}
+            {m.recordatorio_en && (
+              <span className="inline-flex items-center gap-1 text-xs font-semibold text-verde" title={`Se le envió un recordatorio por WhatsApp ${textoEnviado(m.recordatorio_en)}`}>
+                ✓ WhatsApp enviado {textoEnviado(m.recordatorio_en)}
+              </span>
+            )}
           </span>
         );
       },

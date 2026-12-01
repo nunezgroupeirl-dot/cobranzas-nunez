@@ -322,6 +322,8 @@ alter table public.contratos drop constraint if exists contratos_tipo_moto_check
 alter table public.contratos add constraint contratos_tipo_moto_check check (
   (tipo = 'vehiculo' and moto_id is not null) or (tipo = 'prestamo' and moto_id is null)
 );
+-- cuándo se le envió el último recordatorio de WhatsApp (para saber a quién ya se contactó)
+alter table public.contratos add column if not exists recordatorio_en timestamptz;
 
 -- Fotos del vehículo: cada una ligada a su vehículo (un cliente puede tener varios).
 alter table public.documentos add column if not exists moto_id uuid references public.motos (id) on delete cascade;
@@ -945,6 +947,21 @@ begin
 end;
 $$;
 
+-- Marca que ya se le envió un recordatorio de WhatsApp a este cliente (para saber a quién ya se contactó).
+create or replace function public.marcar_recordatorio(p_contrato_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if not public.es_admin() then
+    raise exception 'SIN_PERMISO' using errcode = '42501';
+  end if;
+  update public.contratos set recordatorio_en = now() where id = p_contrato_id;
+end;
+$$;
+
 -- Corrige la fecha de un pago que se registró en otra fecha por error (solo el dueño).
 -- Reaplica los pagos para que el estado de las cuotas (a tiempo / con atraso) se recalcule.
 create or replace function public.editar_fecha_pago(p_pago_id uuid, p_fecha date)
@@ -1474,7 +1491,8 @@ select
   -- contrato con varios vehículos: las placas de los demás ("EN TRÁMITE" si aún no sale)
   (select string_agg(coalesce(m2.placa, 'EN TRÁMITE'), ' · ' order by m2.creado_en)
      from public.motos m2 where m2.contrato_id = co.id and m2.id <> co.moto_id) as otras_placas,
-  co.frecuencia                          -- cada cuánto paga: diario, semanal, quincenal o mensual (para el recordatorio)
+  co.frecuencia,                         -- cada cuánto paga: diario, semanal, quincenal o mensual (para el recordatorio)
+  co.recordatorio_en                     -- cuándo se le envió el último recordatorio de WhatsApp (para saber a quién ya se contactó)
 from public.contratos co
 join public.clientes cl on cl.id = co.cliente_id
 left join public.motos m on m.id = co.moto_id   -- un préstamo no tiene vehículo
@@ -2090,6 +2108,8 @@ revoke all on function public.registrar_pago(uuid, numeric, date, public.medio_p
 revoke all on function public.anular_pago(uuid, text) from public, anon;
 revoke all on function public.editar_fecha_pago(uuid, date) from public, anon;
 grant execute on function public.editar_fecha_pago(uuid, date) to authenticated;
+revoke all on function public.marcar_recordatorio(uuid) from public, anon;
+grant execute on function public.marcar_recordatorio(uuid) to authenticated;
 revoke all on function public.cerrar_contrato(uuid, text) from public, anon;
 revoke all on function public.actualizar_usuario(uuid, public.rol_usuario, boolean) from public, anon;
 revoke all on function public.importar_cliente(jsonb) from public, anon;
