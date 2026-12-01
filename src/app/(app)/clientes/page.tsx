@@ -441,6 +441,9 @@ function ClientesPorEmpresa({
       vehiculos: vehiculosPorEmpresa ? (vehiculosPorEmpresa.get(e.id) ?? 0) : undefined,
     };
   });
+  // Un cliente puede tener contratos en más de una empresa: entonces aparece en varias tarjetas y la suma de las tarjetas es mayor que el total real de clientes.
+  const enVariasEmpresas = filas.filter((f) => (f.empresas?.length ?? 1) > 1).length;
+  const sumaTarjetas = tarjetas.reduce((s, t) => s + t.clientes, 0);
   const chip = (activo: boolean) =>
     `inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold ${activo ? "border-tinta bg-tinta text-white" : "border-borde bg-fondo hover:border-marca"}`;
   return (
@@ -449,6 +452,11 @@ function ClientesPorEmpresa({
         <h2 className="font-display text-lg font-bold">Por empresa</h2>
         <p className="text-sm text-tenue">
           <b className="num text-tinta">{filas.length}</b> clientes en total · toca una empresa para ver sus clientes
+          {enVariasEmpresas > 0 && (
+            <span className="mt-0.5 block text-xs">
+              {enVariasEmpresas === 1 ? "1 cliente está" : `${enVariasEmpresas} clientes están`} en más de una empresa, por eso las tarjetas suman {sumaTarjetas}.
+            </span>
+          )}
         </p>
       </div>
       <div className="-mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-1 sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 xl:grid-cols-4">
