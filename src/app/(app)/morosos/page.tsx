@@ -61,7 +61,7 @@ export default function PaginaMorosos() {
           <span className="rounded-full bg-marca-suave px-2 py-0.5 text-xs font-bold whitespace-nowrap text-marca-oscura">PRÉSTAMO</span>
         ) : (
           <span className="flex flex-col items-start gap-1">
-            <Placa placa={m.placa} />
+            <Placa placa={m.placa} tramite={!m.placa} />
             <OtrasPlacas placas={m.otras_placas} />
           </span>
         ),
@@ -208,7 +208,7 @@ export default function PaginaMorosos() {
                   <span className="rounded-full bg-marca-suave px-2 py-0.5 text-xs font-bold text-marca-oscura">PRÉSTAMO</span>
                 ) : (
                   <>
-                    <Placa placa={m.placa} tamano="chico" /> <OtrasPlacas placas={m.otras_placas} />
+                    <Placa placa={m.placa} tramite={!m.placa} tamano="chico" /> <OtrasPlacas placas={m.otras_placas} />
                   </>
                 )}{" "}
                 · {m.cliente}

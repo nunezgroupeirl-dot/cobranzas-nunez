@@ -206,7 +206,7 @@ export function BuscadorGlobal() {
                     onMouseEnter={() => setMarcado(i)}
                   >
                     <button type="button" onClick={() => ficha(e)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
-                      <Placa placa={e.placa} tamano="chico" />
+                      <Placa placa={e.placa} tramite={!e.sin_contrato && e.tipo !== "prestamo" && !e.placa} tamano="chico" />
                       <span className="min-w-0">
                         <span className="block truncate font-semibold">{e.cliente}</span>
                         <span className="block truncate text-sm text-tenue">
