@@ -26,3 +26,6 @@ npm-debug.log*
 
 # paquetes de cambios que se pasan a la PC (no se suben)
 /.cambios/
+
+# archivos que Claude guarda en la PC (no se suben)
+Claude outputs/
