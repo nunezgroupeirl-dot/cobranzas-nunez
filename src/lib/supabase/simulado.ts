@@ -1038,6 +1038,20 @@ export function crearDatosSimulados(): Datos {
       actualizarEstadoContrato(s, p.contrato_id);
       guardar(s);
     },
+    async editarPago(pagoId, monto, fecha) {
+      await pausa();
+      const s = leer();
+      exigirDueno(s);
+      if (!monto || monto <= 0) throw new ErrorDatos("MONTO", "El monto debe ser mayor a 0.");
+      if (!fecha || fecha > fechaOperativaLima()) throw new ErrorDatos("FECHA", "La fecha no puede ser futura.");
+      const p = s.pagos.find((x) => x.id === pagoId);
+      if (!p) throw new ErrorDatos("NO_EXISTE", "El pago no existe.");
+      if (p.anulado) throw new ErrorDatos("ANULADO", "Este pago está anulado: no se puede editar.");
+      p.monto = monto;
+      p.fecha_pago = fecha;
+      actualizarEstadoContrato(s, p.contrato_id);
+      guardar(s);
+    },
     async marcarRecordatorio(contratoId) {
       await pausa();
       const s = leer();

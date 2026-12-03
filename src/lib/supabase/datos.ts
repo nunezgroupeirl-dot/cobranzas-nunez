@@ -151,6 +151,8 @@ export interface Datos {
   anularPago(pagoId: string, motivo: string): Promise<void>;
   /** Corrige la fecha de un pago que se registró en otra fecha por error; recalcula el estado de las cuotas (solo el dueño). */
   editarFechaPago(pagoId: string, fecha: string): Promise<void>;
+  /** Corrige el monto y la fecha de un pago registrado con error; recalcula el estado de las cuotas (solo el dueño). */
+  editarPago(pagoId: string, monto: number, fecha: string): Promise<void>;
   /** Marca que ya se le envió un recordatorio de WhatsApp a este cliente (para saber a quién ya se contactó). */
   marcarRecordatorio(contratoId: string): Promise<void>;
   // público

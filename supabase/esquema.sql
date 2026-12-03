@@ -962,6 +962,37 @@ begin
 end;
 $$;
 
+-- Corrige el monto y la fecha de un pago registrado con error (solo el dueño). Reaplica los pagos y recalcula las cuotas.
+create or replace function public.editar_pago(p_pago_id uuid, p_monto numeric, p_fecha date)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_pago public.pagos;
+begin
+  if not public.es_dueno() then
+    raise exception 'SIN_PERMISO' using errcode = '42501';
+  end if;
+  if p_monto is null or p_monto <= 0 then
+    raise exception 'El monto debe ser mayor a 0.';
+  end if;
+  if p_fecha is null or p_fecha > public.hoy_lima() then
+    raise exception 'La fecha no puede ser futura.';
+  end if;
+  select * into v_pago from public.pagos where id = p_pago_id for update;
+  if not found then
+    raise exception 'El pago no existe.';
+  end if;
+  if v_pago.anulado then
+    raise exception 'Este pago está anulado: no se puede editar.';
+  end if;
+  update public.pagos set monto = p_monto, fecha_pago = p_fecha where id = p_pago_id;
+  perform public.recalcular_contrato(v_pago.contrato_id);
+end;
+$$;
+
 -- Corrige la fecha de un pago que se registró en otra fecha por error (solo el dueño).
 -- Reaplica los pagos para que el estado de las cuotas (a tiempo / con atraso) se recalcule.
 create or replace function public.editar_fecha_pago(p_pago_id uuid, p_fecha date)
@@ -2108,6 +2139,8 @@ revoke all on function public.registrar_pago(uuid, numeric, date, public.medio_p
 revoke all on function public.anular_pago(uuid, text) from public, anon;
 revoke all on function public.editar_fecha_pago(uuid, date) from public, anon;
 grant execute on function public.editar_fecha_pago(uuid, date) to authenticated;
+revoke all on function public.editar_pago(uuid, numeric, date) from public, anon;
+grant execute on function public.editar_pago(uuid, numeric, date) to authenticated;
 revoke all on function public.marcar_recordatorio(uuid) from public, anon;
 grant execute on function public.marcar_recordatorio(uuid) to authenticated;
 revoke all on function public.cerrar_contrato(uuid, text) from public, anon;

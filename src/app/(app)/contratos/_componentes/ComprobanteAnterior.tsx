@@ -171,19 +171,23 @@ function ModalVoucher({
   );
 }
 
-/** Muestra la fecha de un pago. El dueño puede corregirla si se registró en otra fecha por error. */
+/** Muestra la fecha de un pago. El dueño puede corregir el monto y la fecha si se registró con un error. */
 function FechaPago({ pago, alEditado }: { pago: Pago; alEditado: () => void }) {
   const { datos, esDueno } = useSesion();
   const [editando, setEditando] = useState(false);
+  const [monto, setMonto] = useState(String(pago.monto));
   const [fecha, setFecha] = useState(pago.fecha_pago ?? "");
   const [error, setError] = useState<string | null>(null);
   const [guardando, setGuardando] = useState(false);
 
   if (!pago.fecha_pago) return null;
 
+  const reiniciar = () => { setEditando(false); setMonto(String(pago.monto)); setFecha(pago.fecha_pago ?? ""); setError(null); };
+
   if (editando)
     return (
       <div className="flex flex-col gap-2 rounded-xl border border-marca/40 bg-marca-suave/40 p-2">
+        <Campo etiqueta="Monto que pagó (S/)" type="number" inputMode="decimal" step="0.01" min={0} value={monto} onChange={(e) => setMonto(e.target.value)} obligatorio />
         <Campo etiqueta="Fecha en que pagó" type="date" max={hoyLima()} value={fecha} onChange={(e) => setFecha(e.target.value)} error={error ?? undefined} obligatorio />
         <div className="flex gap-2">
           <Boton
@@ -191,9 +195,11 @@ function FechaPago({ pago, alEditado }: { pago: Pago; alEditado: () => void }) {
             cargando={guardando}
             onClick={async () => {
               setError(null);
+              const m = Number(monto);
+              if (!m || m <= 0) { setError("El monto debe ser mayor a 0."); return; }
               setGuardando(true);
               try {
-                await datos.editarFechaPago(pago.id, fecha);
+                await datos.editarPago(pago.id, m, fecha);
                 setEditando(false);
                 alEditado();
               } catch (err) {
@@ -203,9 +209,9 @@ function FechaPago({ pago, alEditado }: { pago: Pago; alEditado: () => void }) {
               }
             }}
           >
-            Guardar fecha
+            Guardar cambios
           </Boton>
-          <Boton variante="secundario" tamano="chico" onClick={() => { setEditando(false); setFecha(pago.fecha_pago ?? ""); setError(null); }}>
+          <Boton variante="secundario" tamano="chico" onClick={reiniciar}>
             Cancelar
           </Boton>
         </div>
@@ -219,7 +225,7 @@ function FechaPago({ pago, alEditado }: { pago: Pago; alEditado: () => void }) {
       </span>
       {esDueno && (
         <button type="button" onClick={() => setEditando(true)} className="text-xs font-bold text-marca underline">
-          Corregir fecha
+          Corregir pago
         </button>
       )}
     </p>
