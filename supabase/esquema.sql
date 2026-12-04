@@ -948,6 +948,7 @@ end;
 $$;
 
 -- Marca que ya se le envió un recordatorio de WhatsApp a este cliente (para saber a quién ya se contactó).
+-- Lo usan sobre todo los cobradores: cualquier usuario activo puede marcarlo (no toca dinero ni datos del cliente).
 create or replace function public.marcar_recordatorio(p_contrato_id uuid)
 returns void
 language plpgsql
@@ -955,7 +956,7 @@ security definer
 set search_path = ''
 as $$
 begin
-  if not public.es_admin() then
+  if not public.es_staff() then
     raise exception 'SIN_PERMISO' using errcode = '42501';
   end if;
   update public.contratos set recordatorio_en = now() where id = p_contrato_id;

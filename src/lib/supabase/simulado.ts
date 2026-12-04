@@ -1055,7 +1055,7 @@ export function crearDatosSimulados(): Datos {
     async marcarRecordatorio(contratoId) {
       await pausa();
       const s = leer();
-      exigirAdmin(s);
+      exigirSesion(s); // igual que la base: cualquier usuario activo (los cobradores son quienes más escriben)
       const con = s.contratos.find((x) => x.id === contratoId);
       if (con) {
         con.recordatorio_en = new Date().toISOString();

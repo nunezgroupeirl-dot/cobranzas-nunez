@@ -19,17 +19,25 @@ export default function PaginaMorosos() {
   const [aviso, setAviso] = useState<string | null>(null);
   const { datos: morosos, cargando, error, recargar } = useCarga(() => datos.morosos(), [datos]);
 
-  // Al tocar "Enviar WhatsApp" se marca al cliente como contactado (con fecha) para saber a quién ya se le escribió.
+  // Al tocar "Enviar WhatsApp" se marca al cliente como contactado (con fecha y hora) para saber a quién ya se le escribió.
+  // Si no se pudo guardar, se avisa: antes fallaba en silencio y parecía que no se registraba.
+  const [errorMarca, setErrorMarca] = useState<string | null>(null);
   const marcarEnviado = (contratoId: string) => {
-    datos.marcarRecordatorio(contratoId).then(recargar).catch(() => {});
+    setErrorMarca(null);
+    datos
+      .marcarRecordatorio(contratoId)
+      .then(recargar)
+      .catch((e: unknown) => setErrorMarca(`No se pudo registrar el envío del WhatsApp. ${e instanceof Error ? e.message : ""}`.trim()));
   };
-  // "hoy", "ayer" o la fecha en que se le envió el recordatorio.
+  // "hoy a las 9:35 p. m.", "ayer a las 8:10 a. m." o "el 30/11/2026 a las 10:54 p. m." (hora de Lima).
   const textoEnviado = (iso: string) => {
-    const dia = new Date(iso).toLocaleDateString("en-CA", { timeZone: "America/Lima" });
+    const fecha = new Date(iso);
+    const dia = fecha.toLocaleDateString("en-CA", { timeZone: "America/Lima" });
+    const hora = fecha.toLocaleTimeString("es-PE", { timeZone: "America/Lima", hour: "numeric", minute: "2-digit", hour12: true });
     const hoy = hoyLima();
-    if (dia === hoy) return "hoy";
     const ayer = new Date(Date.parse(hoy) - 86400000).toISOString().slice(0, 10);
-    return dia === ayer ? "ayer" : `el ${dia.split("-").reverse().join("/")}`;
+    const cuando = dia === hoy ? "hoy" : dia === ayer ? "ayer" : `el ${dia.split("-").reverse().join("/")}`;
+    return `${cuando} a las ${hora}`;
   };
 
   const lista = useMemo(() => filtrarPorEmpresa(morosos ?? [], empresa).filter((m) => !color || (color === "inmovilizar" ? m.inmovilizar : m.color === color)), [morosos, empresa, color]);
@@ -189,6 +197,13 @@ export default function PaginaMorosos() {
         <div className="mb-3">
           <Aviso tipo="exito" alCerrar={() => setAviso(null)}>
             {aviso}
+          </Aviso>
+        </div>
+      )}
+      {errorMarca && (
+        <div className="mb-3">
+          <Aviso tipo="error" alCerrar={() => setErrorMarca(null)}>
+            {errorMarca}
           </Aviso>
         </div>
       )}
