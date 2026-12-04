@@ -50,6 +50,10 @@ function agrupar(filas: Fila[]): Fila[] {
   return [
     {
       ...peor,
+      // la fila del cliente no es un vehículo desplegado: al filtrar por empresa, "peor" puede venir de una fila
+      // ya rotulada ("Vehículo 2") y sin esto la fila salía como "↳ Vehículo 2" en vez del nombre del cliente
+      numero: undefined,
+      rotulo: undefined,
       deuda: filas.reduce((n, f) => n + f.deuda, 0),
       ultimo_pago: filas.map((f) => f.ultimo_pago).reduce((a, b) => (b && (!a || b > a) ? b : a), null as string | null),
       empresa: nombres.join(" · "),
@@ -91,7 +95,7 @@ function soloDeEmpresa(f: Fila, empresa: string | null): Fila {
   if (!empresa || !f.vehiculos) return f;
   const suyos = f.vehiculos.filter((v) => v.empresa_id === empresa);
   if (suyos.length === f.vehiculos.length || suyos.length === 0) return f;
-  if (suyos.length === 1) return { ...suyos[0], numero: undefined, registrado: f.registrado };
+  if (suyos.length === 1) return { ...suyos[0], numero: undefined, rotulo: undefined, registrado: f.registrado };
   return { ...agrupar(suyos)[0], registrado: f.registrado };
 }
 
