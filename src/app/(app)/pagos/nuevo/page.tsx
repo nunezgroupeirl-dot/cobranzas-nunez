@@ -11,7 +11,7 @@ import type { Contrato, EstadoCliente, MedioPago, RegistrarPagoResultado } from 
 import { BuscarContrato, type InfoVehiculo } from "../_componentes/BuscarContrato";
 import { FotoComprobante } from "../_componentes/FotoComprobante";
 import { PagoRegistrado } from "../_componentes/PagoRegistrado";
-import { ResumenCliente } from "../_componentes/ResumenCliente";
+import { ClienteElegidoCompacto, ResumenCliente } from "../_componentes/ResumenCliente";
 
 const MEDIOS = Object.keys(NOMBRE_MEDIO) as MedioPago[];
 /** "Otra entidad": transferencia desde un banco o billetera que no está entre las cuentas (Lemon, Scotiabank…). Se guarda como banco. */
@@ -99,6 +99,14 @@ export default function RegistrarPago() {
 
   const elegido = useMemo(() => info?.estados.find((e) => e.contrato_id === contratoParam) ?? null, [info, contratoParam]);
   const nombresEmpresa = useMemo(() => new Map(empresas.map((e) => [e.id, e.nombre])), [empresas]);
+
+  // El monto empieza con la cuota del vehículo o préstamo elegido (se puede cambiar): así el cajero ve
+  // de inmediato cuánto le toca pagar al cliente. Se vuelve a poner al cambiar de vehículo o al registrar otro pago.
+  const contratoElegido = elegido?.contrato_id;
+  const cuotaElegida = elegido?.cuota ?? 0;
+  useEffect(() => {
+    if (contratoElegido && !resultado && cuotaElegida > 0) setMonto(String(cuotaElegida));
+  }, [contratoElegido, cuotaElegida, resultado]);
 
   // Andrés recibe en cualquiera de sus cuentas: se muestran todas las del medio elegido,
   // primero las de la empresa del cliente. Un depósito en agente llega a una cuenta de banco.
@@ -195,6 +203,7 @@ export default function RegistrarPago() {
       <TituloPagina titulo="Registrar pago" />
       <div className="grid gap-4 lg:grid-cols-[1fr_22rem]">
         <div className="flex flex-col gap-4">
+          <ClienteElegidoCompacto estado={elegido} alCambiar={() => router.replace("/pagos/nuevo")} />
           <ElegirVehiculo
             actual={elegido}
             delCliente={(info?.estados ?? []).filter((e) => e.cliente_id === elegido.cliente_id)}
@@ -218,19 +227,17 @@ export default function RegistrarPago() {
                   obligatorio
                   className="num text-2xl font-bold"
                 />
-                {/* los montos sugeridos muestran la cuota y la deuda: solo para admin/dueño, no para el cobrador */}
-                {esAdmin && (
-                  <div className="mt-2 flex flex-wrap gap-2">
-                    <Boton variante="secundario" tamano="chico" onClick={() => setMonto(String(elegido.cuota))}>
-                      1 cuota · {formatoSoles(elegido.cuota)}
+                {/* la cuota la ven todos (el cajero necesita saber cuánto cobrar); la deuda vencida solo el administrador */}
+                <div className="mt-2 flex flex-wrap gap-2">
+                  <Boton variante="secundario" tamano="chico" onClick={() => setMonto(String(elegido.cuota))}>
+                    1 cuota · {formatoSoles(elegido.cuota)}
+                  </Boton>
+                  {esAdmin && elegido.deuda > 0 && (
+                    <Boton variante="secundario" tamano="chico" onClick={() => setMonto(String(elegido.deuda))}>
+                      Todo lo vencido · {formatoSoles(elegido.deuda)}
                     </Boton>
-                    {elegido.deuda > 0 && (
-                      <Boton variante="secundario" tamano="chico" onClick={() => setMonto(String(elegido.deuda))}>
-                        Todo lo vencido · {formatoSoles(elegido.deuda)}
-                      </Boton>
-                    )}
-                  </div>
-                )}
+                  )}
+                </div>
               </div>
               <div className="sm:col-span-2">
                 <OpcionesBoton
@@ -318,8 +325,8 @@ export default function RegistrarPago() {
 }
 
 /**
- * Cliente con varios vehículos: de cuál es este pago. Cada uno con su placa (o "en trámite"), su cuota y lo que debe;
- * el elegido queda marcado y el pago va a su cronograma.
+ * Cliente con varios vehículos: de cuál es este pago. Cada uno con su placa (o "en trámite") y su cuota
+ * (el administrador ve además lo que debe); el elegido queda marcado y el pago va a su cronograma.
  */
 function ElegirVehiculo({
   actual,
@@ -331,7 +338,7 @@ function ElegirVehiculo({
   actual: EstadoCliente;
   delCliente: EstadoCliente[];
   vehiculos?: Map<string, InfoVehiculo>;
-  /** el cobrador elige el vehículo sin ver cuota, deuda ni semáforo */
+  /** el trabajador elige el vehículo viendo su cuota, pero sin deuda ni semáforo */
   esAdmin: boolean;
   alElegir: (contratoId: string) => void;
 }) {
@@ -380,17 +387,16 @@ function ElegirVehiculo({
                   {v?.descripcion && <span className="text-tenue">{v.descripcion}</span>}
                 </span>
               )}
-              {esAdmin && (
-                <span className="text-sm">
-                  Cuota <b className="num">{formatoSoles(e.cuota)}</b>
-                  {e.deuda > 0 && (
-                    <>
-                      {" "}
-                      · debe <b className="num text-rojo">{formatoSoles(e.deuda)}</b>
-                    </>
-                  )}
-                </span>
-              )}
+              {/* la cuota la ven todos; lo que debe, solo el administrador */}
+              <span className="text-sm">
+                Cuota <b className="num">{formatoSoles(e.cuota)}</b>
+                {esAdmin && e.deuda > 0 && (
+                  <>
+                    {" "}
+                    · debe <b className="num text-rojo">{formatoSoles(e.deuda)}</b>
+                  </>
+                )}
+              </span>
             </button>
           );
         })}

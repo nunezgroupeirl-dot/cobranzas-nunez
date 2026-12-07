@@ -1,0 +1,24 @@
+# Revisión automática: en cada push (a cualquier rama) y en cada pull request se corre
+# `npm run check` (tipos + ESLint + build). Si algo falla, GitHub lo marca con una ❌ en el commit
+# antes de unirlo a main. No publica nada: el sitio lo sigue publicando Cloudflare Pages.
+name: Revisión
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  revisar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run check

@@ -95,7 +95,7 @@ export function BuscadorGlobal() {
     router.push(href);
   };
   const cobrar = (e: Fila) => (e.sin_contrato ? ir(`/clientes/ficha?id=${e.cliente_id}`) : ir(`/pagos/nuevo?contrato=${e.contrato_id}`));
-  // el cobrador de ruta no entra a la ficha: tocar al cliente lo lleva a cobrarle
+  // los trabajadores (cajero y cobrador de ruta) no entran a la ficha: tocar al cliente lleva a cobrarle
   const ficha = (e: Fila) => (conFicha ? ir(`/clientes/ficha?id=${e.cliente_id}`) : cobrar(e));
 
   const cerrar = () => setAbierto(false);
@@ -214,16 +214,16 @@ export function BuscadorGlobal() {
                       )}
                       <span className="min-w-0">
                         <span className="block truncate font-semibold">{e.cliente}</span>
+                        {/* el trabajador ve solo nombre, placa y empresa (sin documento ni semáforo), igual que en Registrar pago */}
                         <span className="block truncate text-sm text-tenue">
-                          {textoDocumento(e.dni, e.tipo_doc)}
-                          {e.empresa ? ` · ${e.empresa}` : ""}
+                          {conFicha ? [textoDocumento(e.dni, e.tipo_doc), e.empresa].filter(Boolean).join(" · ") : e.empresa}
                         </span>
                       </span>
                     </button>
                     {e.sin_contrato ? (
                       <span className="shrink-0 rounded-full bg-amarillo-suave px-2.5 py-1 text-xs font-bold text-amarillo">Sin contrato</span>
                     ) : (
-                      <EtiquetaSemaforo color={e.color} semanas={e.semanas_atraso} frecuencia={e.frecuencia} />
+                      conFicha && <EtiquetaSemaforo color={e.color} semanas={e.semanas_atraso} frecuencia={e.frecuencia} />
                     )}
                     <button type="button" hidden={e.sin_contrato} onClick={() => cobrar(e)} className="min-h-10 shrink-0 rounded-lg bg-marca px-3 text-sm font-semibold text-white hover:bg-marca-oscura">
                       Cobrar

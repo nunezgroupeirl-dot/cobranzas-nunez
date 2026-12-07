@@ -1,5 +1,30 @@
-import { EtiquetaSemaforo, Tarjeta, formatoFecha, formatoSoles, Placa } from "@/components/ui";
+import { EtiquetaSemaforo, Tarjeta, formatoFecha, formatoSoles, nombreCuota, Placa } from "@/components/ui";
 import type { EstadoCliente } from "@/types/database";
+
+/**
+ * En celular y tablet la tarjeta lateral queda al final del formulario: esta franja muestra arriba a quién
+ * se le cobra y cuánto es su cuota, para no tener que bajar a verlo. En pantallas grandes no se muestra.
+ */
+export function ClienteElegidoCompacto({ estado, alCambiar }: { estado: EstadoCliente; alCambiar: () => void }) {
+  return (
+    <section aria-label="Cliente elegido" className="flex items-center gap-3 rounded-2xl border border-borde bg-superficie px-4 py-3 lg:hidden">
+      <div className="min-w-0 flex-1">
+        <p className="truncate font-bold">{estado.cliente}</p>
+        <p className="flex flex-wrap items-center gap-x-1 text-sm text-tenue">
+          {estado.tipo === "prestamo" ? <b className="text-marca-oscura">PRÉSTAMO</b> : <Placa placa={estado.placa} tramite={!estado.placa} tamano="chico" />}
+          <span>· {estado.empresa}</span>
+        </p>
+        <button type="button" onClick={alCambiar} className="mt-1 text-sm font-semibold text-marca">
+          Cambiar cliente
+        </button>
+      </div>
+      <div className="shrink-0 text-right">
+        <p className="text-xs text-tenue">{nombreCuota(estado.frecuencia)}</p>
+        <p className="num text-xl font-extrabold">{formatoSoles(estado.cuota)}</p>
+      </div>
+    </section>
+  );
+}
 
 /** Tarjeta lateral con el cliente elegido y su situación. */
 export function ResumenCliente({ estado, esAdmin, alCambiar }: { estado: EstadoCliente; esAdmin: boolean; alCambiar: () => void }) {
@@ -10,8 +35,7 @@ export function ResumenCliente({ estado, esAdmin, alCambiar }: { estado: EstadoC
       <p className="text-tenue">
         {estado.tipo === "prestamo" ? <b className="text-marca-oscura">PRÉSTAMO</b> : <Placa placa={estado.placa} tramite={!estado.placa} tamano="chico" />} · {estado.empresa}
       </p>
-      {/* el cobrador no ve el cronograma ni la deuda: solo cliente, empresa y vehículo */}
-      {esAdmin && (
+      {esAdmin ? (
         <>
           <div className="my-3">
             <EtiquetaSemaforo color={estado.color} semanas={estado.semanas_atraso} frecuencia={estado.frecuencia} grande />
@@ -25,6 +49,12 @@ export function ResumenCliente({ estado, esAdmin, alCambiar }: { estado: EstadoC
             <dd className="text-right">{formatoFecha(estado.proxima_cuota)}</dd>
           </dl>
         </>
+      ) : (
+        // el trabajador ve cuánto es la cuota para saber cuánto cobrar; no ve el cronograma, la deuda ni el semáforo
+        <dl className="mt-3 flex items-baseline justify-between gap-2 rounded-xl bg-marca-suave px-3 py-2">
+          <dt className="text-sm font-semibold">{nombreCuota(estado.frecuencia)}</dt>
+          <dd className="num text-2xl font-extrabold">{formatoSoles(estado.cuota)}</dd>
+        </dl>
       )}
       <button type="button" onClick={alCambiar} className="mt-3 text-sm font-semibold text-marca">
         Cambiar cliente

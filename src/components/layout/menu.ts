@@ -37,8 +37,12 @@ type QuienEs = Pick<Perfil, "rol" | "puesto" | "es_dueno">;
 
 const esDueno = (p: QuienEs) => p.rol === "administrador" && p.es_dueno === true;
 
-/** El cajero de oficina (o un cobrador sin puesto elegido) ve los clientes, sin editarlos. El cobrador de ruta no. */
-export const veClientes = (p: QuienEs) => p.rol === "administrador" || p.puesto !== "ruta";
+/**
+ * Solo los administradores ven la lista de clientes y su ficha (cronograma, fotos y documentos).
+ * El cajero de oficina y el cobrador de ruta eligen al cliente en "Registrar pago", donde ven solo
+ * nombre, placa (o "Placa en trámite" o "Préstamo") y empresa. Pedido del dueño (diciembre 2026).
+ */
+export const veClientes = (p: QuienEs) => p.rol === "administrador";
 
 /** Menú según el rol. El cobrador de ruta ve primero "¿Quién no paga?" (es su lista de visitas). */
 export const menuPara = (perfil: QuienEs) => {
@@ -46,14 +50,12 @@ export const menuPara = (perfil: QuienEs) => {
   return perfil.rol === "cobrador" && perfil.puesto === "ruta" ? [...items].sort((a, b) => Number(b.href === "/morosos") - Number(a.href === "/morosos")) : items;
 };
 
-/** Los trabajadores solo registran pagos y ven quién no paga (el cajero, además, consulta clientes).
+/** Los trabajadores solo registran pagos y ven quién no paga.
  *  Cajero de oficina → empieza en "Registrar pago"; cobrador de ruta (puerta a puerta) → en "¿Quién no paga?". */
 export const inicioPara = (perfil: QuienEs) =>
   perfil.rol === "administrador" ? "/clientes" : perfil.puesto === "ruta" ? "/morosos" : "/pagos/nuevo";
 
 const RUTAS_TRABAJADOR = ["/pagos/nuevo", "/morosos"];
-// solo consulta: la lista y la ficha (no nuevo ni editar)
-const RUTAS_CAJERO = ["/clientes", "/clientes/ficha"];
 const RUTAS_DUENO = ["/panel", "/usuarios", "/configuracion"];
 // Retiradas del sistema: nadie entra, ni escribiendo el enlace (la pantalla existe, pero sin acceso).
 const RUTAS_RETIRADAS = ["/importar"];
@@ -62,6 +64,4 @@ export const rutaPermitida = (perfil: QuienEs, ruta: string) =>
     ? false
     : RUTAS_DUENO.some((r) => ruta === r || ruta.startsWith(`${r}/`))
     ? esDueno(perfil)
-    : perfil.rol === "administrador" ||
-  RUTAS_TRABAJADOR.some((r) => ruta === r || ruta.startsWith(`${r}/`)) ||
-  (veClientes(perfil) && RUTAS_CAJERO.includes(ruta));
+    : perfil.rol === "administrador" || RUTAS_TRABAJADOR.some((r) => ruta === r || ruta.startsWith(`${r}/`));

@@ -13,10 +13,10 @@ Sistema web de cobranzas para financiamiento de vehículos (mototaxi, lineal, sc
 | Ruta | Qué hace | Quién |
 |---|---|---|
 | `/login` | Ingreso | Todos |
-| `/clientes` · `/clientes/nuevo` · `/clientes/ficha?id=` · `/clientes/editar?id=` | Lista con semáforo e icono del vehículo. Alta y edición en un solo formulario: datos, uno o varios vehículos (placa o **placa en trámite**), cronograma y al final las fotos (DNI o carné por ambas caras, PDF con vista previa, abrir y descargar). Un cliente sin contrato queda en datos pendientes. El **cajero de oficina** solo ve | Administradores (cajero: solo ver) |
+| `/clientes` · `/clientes/nuevo` · `/clientes/ficha?id=` · `/clientes/editar?id=` | Lista con semáforo e icono del vehículo. Alta y edición en un solo formulario: datos, uno o varios vehículos (placa o **placa en trámite**), cronograma y al final las fotos (DNI o carné por ambas caras, PDF con vista previa, abrir y descargar). Un cliente sin contrato queda en datos pendientes | Administradores |
 | `/contratos` · `/contratos/nuevo` · `/contratos/ver?id=` · `/contratos/documento?id=` | Vehículos y contratos (diarios, semanales, quincenales o mensuales, hasta 1000 cuotas), cronograma con el comprobante de cada pago y de las cuotas del cuaderno; **pasarela del contrato** (5 pasos, todo obligatorio: la plantilla sale llenada y solo quedan las firmas y huellas), plantilla en blanco, hojas firmadas escaneadas y su reimpresión | Administradores |
 | `/pendientes` | **Datos pendientes** (pestañas *Cliente y vehículo* y *Contratos*, con aviso en el menú): de cada cliente o contrato activo, qué le falta (DNI, celular, dirección, ubicación, fotos, placa, ficha técnica, contrato llenado o firmado, notas del cuaderno por revisar), con filtros, botones para completar y Excel | Administradores |
-| `/pagos/nuevo` | Registrar un pago con foto del comprobante. Pantalla de inicio del **cajero de oficina** | Administradores y trabajadores |
+| `/pagos/nuevo` | Lista de clientes con buscador y registrar un pago con foto del comprobante; el monto empieza con la cuota. El trabajador ve solo nombre, placa (o *Placa en trámite* o *Préstamo*), empresa y la cuota: sin cronograma, deuda ni semáforo. Pantalla de inicio del **cajero de oficina** | Administradores y trabajadores |
 | `/pagos` | Historial de pagos (anular, filtrar por fechas) | Administradores |
 | `/morosos` | ¿Quién no paga? Con dirección y “Cómo llegar”, copiar para WhatsApp y Excel. Pantalla de inicio del **cobrador de ruta** | Administradores y trabajadores |
 | `/panel` | Panel del dueño: ingresos por día, semana, mes y año con medio de pago y cuenta; cobrado contra esperado; ingresado y por cobrar por empresa | **Solo el dueño** (otro administrador no lo ve ni recibe sus datos) |
@@ -48,7 +48,7 @@ Cada cliente tiene dirección escrita y, opcional, su ubicación en Google Maps:
 ## Seguridad
 
 - **Administradores.** Puede haber varios (hoy el dueño y Elvis). Solo el **dueño** (la cuenta `correo_dueno()` en `esquema.sql`) nombra o quita administradores; un administrador no puede quitarle el puesto al dueño. Los administradores anulan pagos, cierran contratos, crean usuarios, importan, configuran y ven reportes, histórico, archivados y auditoría. El **Panel del dueño** es solo del dueño: la base (`v_resumen_empresa`, `cobranza_semanal`, `uso_fotos`) solo le entrega esos datos a `es_dueno()`. Lo garantiza la base de datos (`es_admin()`, `es_dueno()`, disparadores y RLS), no solo la pantalla.
-- **Trabajadores** (cajero de oficina o cobrador de ruta): registran pagos y ven ¿Quién no paga?; no crean ni editan clientes, vehículos ni contratos. Solo registran pagos con fecha de hoy o de **hasta 7 días atrás**; uno más antiguo lo registra un administrador (lo impide `registrar_pago`).
+- **Trabajadores** (cajero de oficina o cobrador de ruta): registran pagos y ven ¿Quién no paga?; no entran a Clientes ni a la ficha (cronograma, fotos y documentos) y no crean ni editan clientes, vehículos ni contratos. Ocultar el cronograma y la deuda en *Registrar pago* es de la pantalla: la base les sigue entregando esos datos porque ¿Quién no paga? los usa. Solo registran pagos con fecha de hoy o de **hasta 7 días atrás**; uno más antiguo lo registra un administrador (lo impide `registrar_pago`).
 - **RLS en todas las tablas.** El frontend solo lleva la llave pública (anon). Lo que cada usuario puede ver o cambiar lo decide la base de datos.
 - Pagos, contratos y cuotas **no se escriben directo**: solo con `registrar_pago`, `crear_contrato`, `anular_pago` y `cerrar_contrato`.
 - **El dueño tiene CRUD de todo:** empresas, cuentas, clientes, motos y contratos se pueden crear, editar y eliminar. Borrar algo con datos ligados (una empresa con clientes, una cuenta con pagos, una moto con contrato) lo impide la base de datos. Eliminar un cliente o un contrato pide escribir su DNI o placa y borra también sus pagos y fotos.
@@ -76,6 +76,16 @@ Para usar Supabase: copia `.env.example` como `.env.local` y pega la **Project U
 | `npm run check` | Tipos + ESLint + build (antes de cada push) |
 | `npm run build` | Genera el sitio estático en `out/` |
 | `npm run preview` | Sirve `out/` en local |
+
+## Cómo subir cambios sin romper la app en uso
+
+`main` es producción: cada push a `main` lo publica Cloudflare Pages al instante.
+
+1. Trabajar en una **rama** (`mejoras-…`), nunca directo en `main`.
+2. Al publicar la rama, Cloudflare arma una **vista previa** con su propia dirección (`<rama>.<proyecto>.pages.dev`). Si en Cloudflare las variables de Supabase también están puestas para *Preview*, la vista previa usa la base real: probar sin registrar pagos de prueba. Si no lo están, arranca en modo prueba con datos falsos.
+3. GitHub corre la **revisión automática** (`.github/workflows/revision.yml`: tipos + ESLint + build) en cada push. Unir a `main` solo con ✓.
+4. Si el cambio toca la base (`esquema.sql`): aplicar la migración en Supabase **antes** de unir a `main`, y que no rompa la versión que está en línea (agregar columnas o funciones nuevas, no quitar ni renombrar las que se usan).
+5. Unir la rama a `main` (pull request o merge) y revisar la app publicada.
 
 ## Despliegue
 
