@@ -80,7 +80,7 @@ export function BuscarContrato({
                     <b className="text-marca-oscura">PRÉSTAMO</b>
                   ) : (
                     <>
-                      <Placa placa={e.placa} tamano="chico" /> <OtrasPlacas placas={e.otras_placas} />
+                      <Placa placa={e.placa} tramite={!e.placa} tamano="chico" /> <OtrasPlacas placas={e.otras_placas} />
                     </>
                   )}{" "}
                   · {textoDocumento(e.dni, e.tipo_doc)}
