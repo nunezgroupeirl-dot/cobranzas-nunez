@@ -169,7 +169,7 @@ export default function RegistrarPago() {
   };
 
   if (cargando && !info) return <Cargando variante="formulario" />;
-  if (!elegido) return <BuscarContrato estados={info?.estados ?? []} vehiculos={info?.vehiculos} alElegir={elegirContrato} />;
+  if (!elegido) return <BuscarContrato estados={info?.estados ?? []} vehiculos={info?.vehiculos} esAdmin={esAdmin} alElegir={elegirContrato} />;
 
   if (resultado) {
     return (
@@ -199,6 +199,7 @@ export default function RegistrarPago() {
             actual={elegido}
             delCliente={(info?.estados ?? []).filter((e) => e.cliente_id === elegido.cliente_id)}
             vehiculos={info?.vehiculos}
+            esAdmin={esAdmin}
             alElegir={elegirContrato}
           />
           {error && <Aviso tipo="error">{error}</Aviso>}
@@ -217,16 +218,19 @@ export default function RegistrarPago() {
                   obligatorio
                   className="num text-2xl font-bold"
                 />
-                <div className="mt-2 flex flex-wrap gap-2">
-                  <Boton variante="secundario" tamano="chico" onClick={() => setMonto(String(elegido.cuota))}>
-                    1 cuota · {formatoSoles(elegido.cuota)}
-                  </Boton>
-                  {elegido.deuda > 0 && (
-                    <Boton variante="secundario" tamano="chico" onClick={() => setMonto(String(elegido.deuda))}>
-                      Todo lo vencido · {formatoSoles(elegido.deuda)}
+                {/* los montos sugeridos muestran la cuota y la deuda: solo para admin/dueño, no para el cobrador */}
+                {esAdmin && (
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    <Boton variante="secundario" tamano="chico" onClick={() => setMonto(String(elegido.cuota))}>
+                      1 cuota · {formatoSoles(elegido.cuota)}
                     </Boton>
-                  )}
-                </div>
+                    {elegido.deuda > 0 && (
+                      <Boton variante="secundario" tamano="chico" onClick={() => setMonto(String(elegido.deuda))}>
+                        Todo lo vencido · {formatoSoles(elegido.deuda)}
+                      </Boton>
+                    )}
+                  </div>
+                )}
               </div>
               <div className="sm:col-span-2">
                 <OpcionesBoton
@@ -302,7 +306,7 @@ export default function RegistrarPago() {
         </div>
 
         <aside className="flex flex-col gap-4 lg:sticky lg:top-20 lg:self-start">
-          <ResumenCliente estado={elegido} alCambiar={() => router.replace("/pagos/nuevo")} />
+          <ResumenCliente estado={elegido} esAdmin={esAdmin} alCambiar={() => router.replace("/pagos/nuevo")} />
           <Boton tamano="grande" ancho onClick={registrar} cargando={paso !== ""}>
             {textoBoton(paso, monto)}
           </Boton>
@@ -321,11 +325,14 @@ function ElegirVehiculo({
   actual,
   delCliente,
   vehiculos,
+  esAdmin,
   alElegir,
 }: {
   actual: EstadoCliente;
   delCliente: EstadoCliente[];
   vehiculos?: Map<string, InfoVehiculo>;
+  /** el cobrador elige el vehículo sin ver cuota, deuda ni semáforo */
+  esAdmin: boolean;
   alElegir: (contratoId: string) => void;
 }) {
   if (delCliente.length < 2) return null;
@@ -363,7 +370,7 @@ function ElegirVehiculo({
                   {elegido ? "● " : "○ "}
                   {v?.titulo ?? (e.tipo === "prestamo" ? "Préstamo" : "Vehículo")}
                 </span>
-                <EtiquetaSemaforo color={e.color} semanas={e.semanas_atraso} frecuencia={e.frecuencia} />
+                {esAdmin && <EtiquetaSemaforo color={e.color} semanas={e.semanas_atraso} frecuencia={e.frecuencia} />}
               </span>
               {/* el préstamo no tiene placa ni vehículo: su título ya dice "Préstamo" */}
               {!(v?.prestamo ?? e.tipo === "prestamo") && (
@@ -373,15 +380,17 @@ function ElegirVehiculo({
                   {v?.descripcion && <span className="text-tenue">{v.descripcion}</span>}
                 </span>
               )}
-              <span className="text-sm">
-                Cuota <b className="num">{formatoSoles(e.cuota)}</b>
-                {e.deuda > 0 && (
-                  <>
-                    {" "}
-                    · debe <b className="num text-rojo">{formatoSoles(e.deuda)}</b>
-                  </>
-                )}
-              </span>
+              {esAdmin && (
+                <span className="text-sm">
+                  Cuota <b className="num">{formatoSoles(e.cuota)}</b>
+                  {e.deuda > 0 && (
+                    <>
+                      {" "}
+                      · debe <b className="num text-rojo">{formatoSoles(e.deuda)}</b>
+                    </>
+                  )}
+                </span>
+              )}
             </button>
           );
         })}

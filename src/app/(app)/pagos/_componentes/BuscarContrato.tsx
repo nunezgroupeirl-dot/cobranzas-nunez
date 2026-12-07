@@ -22,11 +22,14 @@ export interface InfoVehiculo {
 export function BuscarContrato({
   estados,
   vehiculos,
+  esAdmin,
   alElegir,
 }: {
   estados: EstadoCliente[];
   /** con varios contratos: "Vehículo 1, 2…" o "Préstamo" y su tipo/marca, para no confundirlos */
   vehiculos?: Map<string, InfoVehiculo>;
+  /** el cobrador ve solo nombre, empresa y vehículo (sin DNI ni semáforo) */
+  esAdmin: boolean;
   alElegir: (contratoId: string) => void;
 }) {
   const empresa = useEmpresa();
@@ -70,7 +73,7 @@ export function BuscarContrato({
               <span>
                 <span className="block font-bold">{e.cliente}</span>
                 <span className="text-sm text-tenue">
-                  {(vehiculos?.get(e.contrato_id)?.total ?? 1) > 1 && (
+                  {esAdmin && (vehiculos?.get(e.contrato_id)?.total ?? 1) > 1 && (
                     <b className="text-marca">
                       {vehiculos?.get(e.contrato_id)?.titulo}
                       {vehiculos?.get(e.contrato_id)?.descripcion ? ` (${vehiculos.get(e.contrato_id)?.descripcion})` : ""} ·{" "}
@@ -83,10 +86,10 @@ export function BuscarContrato({
                       <Placa placa={e.placa} tramite={!e.placa} tamano="chico" /> <OtrasPlacas placas={e.otras_placas} />
                     </>
                   )}{" "}
-                  · {textoDocumento(e.dni, e.tipo_doc)}
+                  · {esAdmin ? textoDocumento(e.dni, e.tipo_doc) : e.empresa}
                 </span>
               </span>
-              <EtiquetaSemaforo color={e.color} semanas={e.semanas_atraso} frecuencia={e.frecuencia} />
+              {esAdmin && <EtiquetaSemaforo color={e.color} semanas={e.semanas_atraso} frecuencia={e.frecuencia} />}
             </button>
           </li>
         ))}
