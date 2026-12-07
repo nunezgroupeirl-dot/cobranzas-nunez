@@ -12,6 +12,7 @@ import { BuscarContrato, type InfoVehiculo } from "../_componentes/BuscarContrat
 import { FotoComprobante } from "../_componentes/FotoComprobante";
 import { PagoRegistrado } from "../_componentes/PagoRegistrado";
 import { ClienteElegidoCompacto, ResumenCliente } from "../_componentes/ResumenCliente";
+import { UltimoPago } from "../_componentes/UltimoPago";
 
 const MEDIOS = Object.keys(NOMBRE_MEDIO) as MedioPago[];
 /** "Otra entidad": transferencia desde un banco o billetera que no está entre las cuentas (Lemon, Scotiabank…). Se guarda como banco. */
@@ -397,6 +398,7 @@ function ElegirVehiculo({
                   </>
                 )}
               </span>
+              <UltimoPago fecha={e.ultimo_pago} />
             </button>
           );
         })}

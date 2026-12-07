@@ -1,5 +1,6 @@
 import { EtiquetaSemaforo, Tarjeta, formatoFecha, formatoSoles, nombreCuota, Placa } from "@/components/ui";
 import type { EstadoCliente } from "@/types/database";
+import { UltimoPago } from "./UltimoPago";
 
 /**
  * En celular y tablet la tarjeta lateral queda al final del formulario: esta franja muestra arriba a quién
@@ -14,6 +15,7 @@ export function ClienteElegidoCompacto({ estado, alCambiar }: { estado: EstadoCl
           {estado.tipo === "prestamo" ? <b className="text-marca-oscura">PRÉSTAMO</b> : <Placa placa={estado.placa} tramite={!estado.placa} tamano="chico" />}
           <span>· {estado.empresa}</span>
         </p>
+        <UltimoPago fecha={estado.ultimo_pago} className="mt-1 block" />
         <button type="button" onClick={alCambiar} className="mt-1 text-sm font-semibold text-marca">
           Cambiar cliente
         </button>
@@ -48,13 +50,17 @@ export function ResumenCliente({ estado, esAdmin, alCambiar }: { estado: EstadoC
             <dt className="text-tenue">Próxima</dt>
             <dd className="text-right">{formatoFecha(estado.proxima_cuota)}</dd>
           </dl>
+          <UltimoPago fecha={estado.ultimo_pago} className="mt-2 block" />
         </>
       ) : (
-        // el trabajador ve cuánto es la cuota para saber cuánto cobrar; no ve el cronograma, la deuda ni el semáforo
-        <dl className="mt-3 flex items-baseline justify-between gap-2 rounded-xl bg-marca-suave px-3 py-2">
-          <dt className="text-sm font-semibold">{nombreCuota(estado.frecuencia)}</dt>
-          <dd className="num text-2xl font-extrabold">{formatoSoles(estado.cuota)}</dd>
-        </dl>
+        // el trabajador ve cuánto es la cuota y cuándo fue el último pago; no ve el cronograma, la deuda ni el semáforo
+        <>
+          <dl className="mt-3 flex items-baseline justify-between gap-2 rounded-xl bg-marca-suave px-3 py-2">
+            <dt className="text-sm font-semibold">{nombreCuota(estado.frecuencia)}</dt>
+            <dd className="num text-2xl font-extrabold">{formatoSoles(estado.cuota)}</dd>
+          </dl>
+          <UltimoPago fecha={estado.ultimo_pago} className="mt-2 block" />
+        </>
       )}
       <button type="button" onClick={alCambiar} className="mt-3 text-sm font-semibold text-marca">
         Cambiar cliente

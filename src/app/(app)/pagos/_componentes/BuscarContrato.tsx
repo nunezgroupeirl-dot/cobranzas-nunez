@@ -5,6 +5,7 @@ import { EtiquetaSemaforo, OtrasPlacas, TituloPagina, Placa, textoDocumento } fr
 import { alfabetico } from "@/lib/texto";
 import type { EstadoCliente } from "@/types/database";
 import { claveBusqueda, coincide, normalizar } from "../../clientes/_componentes/buscar";
+import { pagoHoy, UltimoPago } from "./UltimoPago";
 
 /** Cómo se llama cada contrato de un cliente con varios: "Vehículo 1", "Vehículo 2", "Préstamo"… */
 export interface InfoVehiculo {
@@ -22,8 +23,8 @@ export interface InfoVehiculo {
 /**
  * Paso 1 de Registrar pago: la lista de clientes con contrato activo, en orden alfabético, con un buscador arriba.
  * Tocar una fila lleva directo al formulario del pago de ese vehículo o préstamo.
- * El trabajador (cajero o cobrador) ve solo el nombre, la placa (o "Placa en trámite" o "Préstamo") y la empresa;
- * el administrador ve además el documento y el semáforo.
+ * El trabajador (cajero o cobrador) ve solo el nombre, la placa (o "Placa en trámite" o "Préstamo"), la empresa
+ * y la fecha del último pago (para ver a quién ya le registró hoy); el administrador ve además el documento y el semáforo.
  */
 export function BuscarContrato({
   estados,
@@ -56,6 +57,8 @@ export function BuscarContrato({
   const q = normalizar(busca);
   const lista = useMemo(() => (q ? indice.filter(({ clave }) => coincide(clave, q)) : indice).map(({ estado }) => estado), [indice, q]);
   const nClientes = useMemo(() => new Set(lista.map((e) => e.cliente_id)).size, [lista]);
+  // clientes con algún pago de hoy: los que ya se registraron
+  const nPagaronHoy = useMemo(() => new Set(lista.filter((e) => pagoHoy(e.ultimo_pago)).map((e) => e.cliente_id)).size, [lista]);
 
   return (
     <>
@@ -72,7 +75,14 @@ export function BuscarContrato({
         {lista.length > 0 && (
           <p className="mt-2 px-1 text-sm text-tenue">
             {nClientes} {nClientes === 1 ? "cliente" : "clientes"}
-            {q ? " encontrados" : ""} · toca uno para registrar su pago
+            {q ? " encontrados" : ""}
+            {nPagaronHoy > 0 && (
+              <>
+                {" · "}
+                <b className="text-verde">{nPagaronHoy} con pago de hoy</b>
+              </>
+            )}
+            {" · "}toca uno para registrar su pago
           </p>
         )}
       </div>
@@ -89,7 +99,7 @@ export function BuscarContrato({
   );
 }
 
-/** Una fila de la lista: placa (o "Placa en trámite" o "Préstamo"), nombre y empresa. */
+/** Una fila de la lista: placa (o "Placa en trámite" o "Préstamo"), nombre, empresa y último pago. */
 function FilaCliente({
   estado: e,
   vehiculo: v,
@@ -138,6 +148,7 @@ function FilaCliente({
             </>
           )}
         </span>
+        <UltimoPago fecha={e.ultimo_pago} className="mt-0.5 block" />
       </span>
       {esAdmin && <EtiquetaSemaforo color={e.color} semanas={e.semanas_atraso} frecuencia={e.frecuencia} />}
     </button>
