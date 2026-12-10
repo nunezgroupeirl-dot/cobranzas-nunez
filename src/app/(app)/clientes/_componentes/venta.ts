@@ -89,7 +89,7 @@ const extraDe = (m: Moto): VehiculoExtra => ({
   carroceria: m.carroceria ?? "",
 });
 
-/** Un comprobante (voucher, captura o recibo) de cuotas pagadas antes del sistema. */
+/** Un comprobante (boucher, captura o recibo) de cuotas pagadas antes del sistema. */
 export interface ComprobanteVenta {
   id: string;
   /** las cuotas que cubre (1, 2, 3…) */

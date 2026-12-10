@@ -20,7 +20,7 @@ interface Props {
 /**
  * Cancelación anticipada: el cliente paga todo de una vez antes del plazo.
  * Se le cobra el interés (y el GPS) solo de los meses que usó; el monto se calcula y se puede corregir.
- * Se registra como un pago con su voucher y el resto se descuenta: el contrato queda terminado.
+ * Se registra como un pago con su boucher y el resto se descuenta: el contrato queda terminado.
  */
 export function ModalCancelarTotal({ abierto, contrato, cuotas, alCerrar, alTerminar }: Props) {
   const { datos, empresas } = useSesion();
@@ -61,7 +61,7 @@ export function ModalCancelarTotal({ abierto, contrato, cuotas, alCerrar, alTerm
     else if (n > saldo) e.monto = `No puede ser más de lo que debe (${formatoSoles(saldo)}).`;
     if (!efectivo && !cuentaId) e.cuenta = "Elige la cuenta donde llegó el dinero.";
     if (!efectivo && !nroOp.trim()) e.nro = "Escribe el número de operación.";
-    if (!foto) e.foto = "Sube la foto del voucher o del recibo.";
+    if (!foto) e.foto = "Sube la foto del boucher o del recibo.";
     setErrores(e);
     if (Object.keys(e).length || !foto) return;
     if (!confirm(`¿Cancelar el contrato con ${formatoSoles(n)}? Se descuentan ${formatoSoles(saldo - n)} y el contrato queda terminado.`)) return;
@@ -179,7 +179,7 @@ export function ModalCancelarTotal({ abierto, contrato, cuotas, alCerrar, alTerm
         )}
         <FotoVoucher foto={foto} efectivo={efectivo} error={errores.foto} alCambiar={setFoto} />
         <p className="text-sm text-tenue">
-          Se registra como un pago con su voucher; lo que faltaba se descuenta y el contrato queda terminado. Si te equivocas, anula ese pago en el historial y
+          Se registra como un pago con su boucher; lo que faltaba se descuenta y el contrato queda terminado. Si te equivocas, anula ese pago en el historial y
           todo vuelve como estaba.
         </p>
       </div>

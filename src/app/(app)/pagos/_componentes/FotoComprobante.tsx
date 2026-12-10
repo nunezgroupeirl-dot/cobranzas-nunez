@@ -18,7 +18,7 @@ function ElegirFoto({ efectivo, error, alCambiar }: { efectivo: boolean; error?:
         📷
       </span>
       {efectivo ? "Tomar foto del cliente" : "Subir captura o tomar foto"}
-      <span className="text-sm font-normal text-tenue">{efectivo ? "Se abre la cámara del celular" : "Captura del Yape / Plin / voucher"}</span>
+      <span className="text-sm font-normal text-tenue">{efectivo ? "Se abre la cámara del celular" : "Captura del Yape / Plin / boucher"}</span>
       {/* efectivo: "capture" abre la cámara (foto del momento del pago). Los demás: sin "capture", porque la captura de Yape llega por WhatsApp */}
       <input
         key={efectivo ? "camara" : "galeria"}
@@ -34,7 +34,7 @@ function ElegirFoto({ efectivo, error, alCambiar }: { efectivo: boolean; error?:
 
 /**
  * Evidencia obligatoria del pago.
- * · Yape, Plin, banco o agente: captura o voucher.
+ * · Yape, Plin, banco o agente: captura o boucher.
  * · Efectivo: una foto del cliente al momento de pagar, tomada con la cámara.
  */
 export function FotoComprobante({ foto, medio, error, alCambiar }: Props) {

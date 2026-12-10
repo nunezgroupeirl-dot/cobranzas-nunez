@@ -30,12 +30,12 @@ export function LeyendaCronograma({ cuotas }: { cuotas: Pick<Cuota, "estado">[] 
 
 type CuotaVista = Pick<Cuota, "numero" | "fecha_vencimiento" | "monto" | "monto_pagado" | "fecha_pago" | "estado">;
 
-/** Qué se puede hacer con cada cuota: elegir las del cuaderno sin comprobante, o ver el voucher de las pagadas. */
+/** Qué se puede hacer con cada cuota: elegir las del cuaderno sin comprobante, o ver el boucher de las pagadas. */
 export interface SeleccionCuotas {
   elegibles: Set<number>;
   elegidas: Set<number>;
   alTocar: (numero: number) => void;
-  /** cuotas con algún pago registrado: al tocarlas se ve su voucher */
+  /** cuotas con algún pago registrado: al tocarlas se ve su boucher */
   conVoucher?: Set<number>;
   alVer?: (numero: number) => void;
 }
@@ -57,10 +57,10 @@ export function Cronograma({ cuotas, seleccion }: { cuotas: CuotaVista[]; selecc
                   type="button"
                   onClick={() => seleccion?.alVer?.(c.numero)}
                   className={`flex-1 rounded-xl border p-2.5 text-left text-sm transition hover:ring-2 hover:ring-marca/40 ${ESTILO[c.estado]}`}
-                  title="Ver el voucher de esta cuota"
+                  title="Ver el boucher de esta cuota"
                 >
                   <Celda c={c} />
-                  <span className="mt-1 inline-block text-xs font-bold text-marca underline">Ver voucher</span>
+                  <span className="mt-1 inline-block text-xs font-bold text-marca underline">Ver boucher</span>
                 </button>
               ) : elegible ? (
                 <button

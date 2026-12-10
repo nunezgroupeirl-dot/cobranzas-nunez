@@ -35,8 +35,8 @@ Sistema web de cobranzas para financiamiento de vehículos (mototaxi, lineal, sc
 
 - **Semáforo:** verde al día · amarillo 1 a 3 semanas de atraso · rojo 4 o más.
 - Cada pago se aplica a la **cuota pendiente más antigua** y guarda la fecha real de pago.
-- Todo pago lleva **foto**: captura o voucher si es Yape, Plin o banco; si es **efectivo**, una foto del cliente tomada con la cámara al recibir el dinero. No se acepta un **n.º de operación** ni una **imagen** ya registrados.
-- Si un pago se registró con un error, **el dueño** lo corrige desde el voucher de la cuota: *Corregir pago* (monto y fecha) y *Cambiar captura o medio de pago* (captura, medio, cuenta destino, n.º de operación y entidad; función `editar_comprobante_pago`). La captura anterior no se borra y la auditoría guarda el antes y el después.
+- Todo pago lleva **foto**: captura o boucher si es Yape, Plin o banco; si es **efectivo**, una foto del cliente tomada con la cámara al recibir el dinero. No se acepta un **n.º de operación** ni una **imagen** ya registrados.
+- Si un pago se registró con un error, **el dueño** lo corrige desde el boucher de la cuota: *Corregir pago* (monto y fecha) y *Cambiar captura o medio de pago* (captura, medio, cuenta destino, n.º de operación y entidad; función `editar_comprobante_pago`). La captura anterior no se borra y la auditoría guarda el antes y el después.
 - Sin mora: la cuota es fija. Un administrador puede calcularla con **capital e interés** (no lo ve el cliente). Un contrato pagado completo pasa a **terminado**.
 - El día cambia a **medianoche** (hora de Lima).
 

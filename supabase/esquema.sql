@@ -401,7 +401,7 @@ create table if not exists public.pagos (
 );
 create index if not exists pagos_contrato_idx on public.pagos (contrato_id);
 create index if not exists pagos_fecha_idx on public.pagos (fecha_pago);
--- Bloqueo de vouchers repetidos (los pagos anulados liberan el número y la imagen)
+-- Bloqueo de bouchers repetidos (los pagos anulados liberan el número y la imagen)
 create unique index if not exists pagos_nro_operacion_uq on public.pagos (nro_operacion) where not anulado and nro_operacion is not null;
 create unique index if not exists pagos_foto_hash_uq on public.pagos (foto_hash) where not anulado;
 -- Comprobante de cuotas que el cuaderno ya daba por pagadas: el pago se aplica justo a esas cuotas
@@ -822,7 +822,7 @@ end;
 $$;
 
 -- Sube el comprobante de cuotas que el cuaderno ya daba por pagadas (solo el dueño).
--- Crea un pago con su voucher por el total de esas cuotas: así se ven en el historial y en el cronograma
+-- Crea un pago con su boucher por el total de esas cuotas: así se ven en el historial y en el cronograma
 -- con su fecha real. La deuda no cambia. Si se anula, las cuotas vuelven a "pagadas del cuaderno".
 create or replace function public.registrar_pago_anterior(
   p_contrato_id    uuid,
@@ -2100,7 +2100,7 @@ grant execute on function public.guardar_capital(uuid, numeric, numeric, numeric
 
 -- Cancelación anticipada (solo administradores): el cliente paga todo de una vez antes del plazo y solo se le
 -- cobra el interés de los meses que usó (el monto lo calcula la pantalla y se puede corregir). Se registra el pago
--- con su voucher como cualquier otro; lo que faltaba se descuenta y el contrato queda terminado.
+-- con su boucher como cualquier otro; lo que faltaba se descuenta y el contrato queda terminado.
 -- Si después se anula ese pago, el descuento se quita y el contrato vuelve a estar activo.
 create or replace function public.cancelar_anticipado(
   p_contrato_id uuid, p_monto numeric, p_fecha_pago date, p_medio public.medio_pago,

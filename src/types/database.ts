@@ -272,7 +272,7 @@ export interface CrearContratoArgs {
   precio_total?: number | null;
   inicial?: number | null;
   frecuencia?: Frecuencia;
-  /** cuotas que ya pagó antes de registrarlo (quedan como "del cuaderno": se les puede subir el voucher) */
+  /** cuotas que ya pagó antes de registrarlo (quedan como "del cuaderno": se les puede subir el boucher) */
   cuotas_pagadas?: number;
 }
 

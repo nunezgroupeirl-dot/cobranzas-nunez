@@ -88,7 +88,7 @@ function repartir<C extends Pick<Cuota, "numero" | "monto">>(ordenadas: C[], pag
   return { pagado, fechaPago, aportes };
 }
 
-/** Qué pagos cubren cada cuota (n.º de cuota → pagos con lo que aportó cada uno): para ver su voucher. */
+/** Qué pagos cubren cada cuota (n.º de cuota → pagos con lo que aportó cada uno): para ver su boucher. */
 export function pagosPorCuota<P extends PagoReparto & { id: string }>(
   cuotas: Pick<Cuota, "numero" | "monto">[],
   pagos: P[],

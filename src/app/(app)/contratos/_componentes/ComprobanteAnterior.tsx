@@ -36,8 +36,8 @@ interface Props {
 }
 
 /**
- * Cronograma del contrato. Las cuotas con pago muestran su voucher al tocarlas.
- * El dueño, además, puede elegir las cuotas que el cuaderno ya daba por pagadas y subirles su voucher:
+ * Cronograma del contrato. Las cuotas con pago muestran su boucher al tocarlas.
+ * El dueño, además, puede elegir las cuotas que el cuaderno ya daba por pagadas y subirles su boucher:
  * quedan como un pago normal (con su fecha, medio y foto) en el historial.
  */
 export function CronogramaConComprobantes({ contrato, cuotas, alGuardar }: Props) {
@@ -77,7 +77,7 @@ export function CronogramaConComprobantes({ contrato, cuotas, alGuardar }: Props
       {elegibles.size > 0 && (
         <p className="rounded-xl bg-marca-suave px-3 py-2 text-sm font-medium text-tinta">
           <b>{elegibles.size} cuotas</b> figuran pagadas en el cuaderno pero no tienen comprobante. Tócalas para elegirlas (varias si se pagaron con un mismo
-          voucher) y sube su comprobante: así se ven en el historial de pagos.
+          boucher) y sube su comprobante: así se ven en el historial de pagos.
         </p>
       )}
       <Cronograma cuotas={cuotas} seleccion={{ elegibles, elegidas, alTocar: tocar, conVoucher, alVer: setViendo }} />
@@ -125,7 +125,7 @@ export function CronogramaConComprobantes({ contrato, cuotas, alGuardar }: Props
   );
 }
 
-/** Los pagos que cubren una cuota, con su voucher, medio, cuenta y quién lo registró. */
+/** Los pagos que cubren una cuota, con su boucher, medio, cuenta y quién lo registró. */
 function ModalVoucher({
   numero,
   aportes,
@@ -143,7 +143,7 @@ function ModalVoucher({
 }) {
   const nombreCuenta = (id: string | null) => cuentas.find((c) => c.id === id)?.nombre;
   return (
-    <Modal abierto={numero !== null} titulo={`Voucher de la cuota N.º ${numero ?? ""}`} alCerrar={alCerrar}>
+    <Modal abierto={numero !== null} titulo={`Boucher de la cuota N.º ${numero ?? ""}`} alCerrar={alCerrar}>
       <ul className="flex flex-col gap-4">
         {aportes.map(({ pago: p, monto }) => (
           <li key={p.id} className="flex flex-col gap-3 sm:flex-row">
@@ -424,7 +424,7 @@ function ModalComprobanteAnterior({ abierto, contrato, cuotas, cuentas, alCerrar
     else if (fecha > hoyLima()) e.fecha = "La fecha no puede ser futura.";
     if (!efectivo && !cuentaId) e.cuenta = "Elige la cuenta donde llegó el dinero.";
     if (!efectivo && !nroOp.trim()) e.nro = "Escribe el número de operación.";
-    if (!foto) e.foto = "Sube la foto del voucher o del recibo.";
+    if (!foto) e.foto = "Sube la foto del boucher o del recibo.";
     setErrores(e);
     if (Object.keys(e).length || !foto) return;
 
@@ -534,7 +534,7 @@ export function FotoVoucher({ foto, efectivo, error, alCambiar }: { foto: File |
         <span className="text-3xl" aria-hidden>
           📷
         </span>
-        {efectivo ? "Foto del recibo o de la hoja del cuaderno" : "Captura del Yape / Plin o foto del voucher"}
+        {efectivo ? "Foto del recibo o de la hoja del cuaderno" : "Captura del Yape / Plin o foto del boucher"}
         <input type="file" accept="image/*" className="sr-only" aria-label="Foto del comprobante" onChange={(e) => alCambiar(e.target.files?.[0] ?? null)} />
       </label>
       {error && <p className="mt-1 text-sm font-semibold text-rojo">{error}</p>}
