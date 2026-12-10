@@ -28,6 +28,7 @@ import type {
   Perfil,
   RegistrarPagoArgs,
   RegistrarPagoAnteriorArgs,
+  EditarComprobanteArgs,
   CancelarAnticipadoArgs,
   RegistrarPagoResultado,
   ResumenEmpresa,
@@ -153,6 +154,8 @@ export interface Datos {
   editarFechaPago(pagoId: string, fecha: string): Promise<void>;
   /** Corrige el monto y la fecha de un pago registrado con error; recalcula el estado de las cuotas (solo el dueño). */
   editarPago(pagoId: string, monto: number, fecha: string): Promise<void>;
+  /** Corrige el comprobante de un pago (captura, medio, cuenta, n.º de operación, entidad). Solo el dueño. */
+  editarComprobantePago(args: EditarComprobanteArgs): Promise<void>;
   /** Marca que ya se le envió un recordatorio de WhatsApp a este cliente (para saber a quién ya se contactó). */
   marcarRecordatorio(contratoId: string): Promise<void>;
   // público

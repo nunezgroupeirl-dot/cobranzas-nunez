@@ -994,6 +994,89 @@ begin
 end;
 $$;
 
+-- Corrige el comprobante de un pago registrado con un error (solo el dueño): la captura, el medio de pago,
+-- la cuenta destino, el n.º de operación y la entidad de origen ("Otra entidad"). Ej.: se subió la captura
+-- de un Yape pero el pago fue por Plin. El monto y la fecha se corrigen aparte, con editar_pago.
+-- Sin foto nueva (ruta y hash nulos) se queda la que tenía. La foto anterior no se borra del almacenamiento
+-- y la auditoría guarda el antes y el después. No cambia el reparto en las cuotas: no hace falta recalcular.
+create or replace function public.editar_comprobante_pago(
+  p_pago_id        uuid,
+  p_medio          public.medio_pago,
+  p_cuenta_id      uuid,
+  p_nro_operacion  text,
+  p_entidad_origen text,
+  p_foto_ruta      text,
+  p_foto_hash      text
+)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_pago        public.pagos;
+  v_nro         text := nullif(trim(p_nro_operacion), '');
+  v_cuenta      uuid := p_cuenta_id;
+  v_ruta        text := nullif(trim(p_foto_ruta), '');
+  v_hash        text := nullif(trim(p_foto_hash), '');
+  v_restriccion text;
+begin
+  if not public.es_dueno() then
+    raise exception 'SIN_PERMISO' using errcode = '42501';
+  end if;
+  select * into v_pago from public.pagos where id = p_pago_id for update;
+  if not found then
+    raise exception 'El pago no existe.';
+  end if;
+  if v_pago.anulado then
+    raise exception 'Este pago está anulado: no se puede editar.';
+  end if;
+  if p_medio is null then
+    raise exception 'Elige el medio de pago.';
+  end if;
+  if (v_ruta is null) <> (v_hash is null) then
+    raise exception 'SIN_FOTO';
+  end if;
+
+  if p_medio = 'efectivo' then
+    v_nro := null;
+    v_cuenta := null;
+  else
+    if v_nro is null then
+      raise exception 'Escribe el número de operación.';
+    end if;
+    -- la cuenta que ya tenía vale aunque hoy esté desactivada
+    if v_cuenta is null or not exists (select 1 from public.cuentas where id = v_cuenta and (activa or id = v_pago.cuenta_id)) then
+      raise exception 'Elige la cuenta donde llegó el dinero.';
+    end if;
+    if exists (select 1 from public.pagos where nro_operacion = v_nro and not anulado and id <> p_pago_id) then
+      raise exception 'OPERACION_REPETIDA';
+    end if;
+  end if;
+
+  if v_hash is not null and exists (select 1 from public.pagos where foto_hash = v_hash and not anulado and id <> p_pago_id) then
+    raise exception 'IMAGEN_REPETIDA';
+  end if;
+
+  begin
+    update public.pagos
+    set medio          = p_medio,
+        cuenta_id      = v_cuenta,
+        nro_operacion  = v_nro,
+        entidad_origen = case when p_medio = 'banco' then left(nullif(trim(p_entidad_origen), ''), 60) end,
+        foto_ruta      = coalesce(v_ruta, foto_ruta),
+        foto_hash      = coalesce(v_hash, foto_hash)
+    where id = p_pago_id;
+  exception when unique_violation then
+    get stacked diagnostics v_restriccion = constraint_name;
+    if v_restriccion = 'pagos_nro_operacion_uq' then raise exception 'OPERACION_REPETIDA'; end if;
+    raise exception 'IMAGEN_REPETIDA';
+  end;
+end;
+$$;
+revoke all on function public.editar_comprobante_pago(uuid, public.medio_pago, uuid, text, text, text, text) from public, anon;
+grant execute on function public.editar_comprobante_pago(uuid, public.medio_pago, uuid, text, text, text, text) to authenticated;
+
 -- Corrige la fecha de un pago que se registró en otra fecha por error (solo el dueño).
 -- Reaplica los pagos para que el estado de las cuotas (a tiempo / con atraso) se recalcule.
 create or replace function public.editar_fecha_pago(p_pago_id uuid, p_fecha date)

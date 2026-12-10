@@ -2,7 +2,7 @@
 import { numeroWhatsApp } from "@/lib/telefono";
 import { BotonPdfCronograma } from "@/components/reportes/PdfCronograma";
 import { useSesion } from "@/components/layout/Sesion";
-import { BotonEnlace, Cargando, Dato, EtiquetaSemaforo, NOMBRE_DOCUMENTO, NOMBRE_ESTADO_CONTRATO, Placa, Tarjeta, formatoFecha, formatoSoles } from "@/components/ui";
+import { Aviso, BotonEnlace, Cargando, Dato, EtiquetaSemaforo, NOMBRE_DOCUMENTO, NOMBRE_ESTADO_CONTRATO, Placa, Tarjeta, formatoFecha, formatoSoles } from "@/components/ui";
 import type { Cliente, Contrato, Cuota, Documento, EstadoCliente, Moto } from "@/types/database";
 import { CronogramaConComprobantes } from "../../contratos/_componentes/ComprobanteAnterior";
 import { Foto } from "./Foto";
@@ -102,6 +102,22 @@ function GaleriaFotos({ grupos, documentos, nombre, vacio = "Sin fotos todavía.
   );
 }
 
+/**
+ * Cómo se llama cada contrato en sus pestañas, en el orden en que se registraron: "Vehículo 1", "Vehículo 2"…
+ * y "Préstamo" (o "Préstamo 1", "Préstamo 2"… si tuvo varios). Vehículos y préstamos se cuentan por separado.
+ */
+function etiquetasContratos(enOrden: Contrato[]): Map<string, string> {
+  const esP = (c: Contrato) => (c.tipo ?? "vehiculo") === "prestamo";
+  const totalPrestamos = enOrden.filter(esP).length;
+  const n = { v: 0, p: 0 };
+  return new Map(
+    enOrden.map((c) => {
+      if (esP(c)) return [c.id, totalPrestamos > 1 ? `Préstamo ${++n.p}` : "Préstamo"];
+      return [c.id, `Vehículo ${++n.v}`];
+    }),
+  );
+}
+
 /** "CVN298", "En trámite" o "Sin placa". */
 const textoPlaca = (m?: Moto) => m?.placa ?? (m?.placa_tramite ? "Placa en trámite" : "Sin placa");
 
@@ -131,7 +147,7 @@ export function TarjetaCronograma({ cliente, empresa, contratos, motos, document
   const esPrestamo = (contrato?.tipo ?? "vehiculo") === "prestamo";
   const moto = contrato ? motos.get(contrato.moto_id) : undefined;
   const enOrden = [...contratos].sort((a, b) => a.creado_en.localeCompare(b.creado_en));
-  const numero = enOrden.findIndex((c) => c.id === contratoActivo) + 1;
+  const etiquetas = etiquetasContratos(enOrden);
   const varios = contratos.length > 1;
   const fotosMoto = moto ? documentos.filter((d) => d.moto_id === moto.id) : [];
   return (
@@ -139,9 +155,9 @@ export function TarjetaCronograma({ cliente, empresa, contratos, motos, document
       className="mt-4"
       titulo={
         esPrestamo
-          ? `Préstamo de dinero${empresa ? ` · ${empresa}` : ""}`
+          ? `${(etiquetas.get(contratoActivo ?? "") ?? "Préstamo") === "Préstamo" ? "Préstamo de dinero" : etiquetas.get(contratoActivo ?? "")}${empresa ? ` · ${empresa}` : ""}`
           : moto
-            ? `${varios ? `Vehículo ${numero}` : "Cronograma"} · ${textoPlaca(moto)} (${[moto.marca, moto.tipo].filter(Boolean).join(" ")})${empresa ? ` · ${empresa}` : ""}`
+            ? `${varios ? (etiquetas.get(contratoActivo ?? "") ?? "Vehículo") : "Cronograma"} · ${textoPlaca(moto)} (${[moto.marca, moto.tipo].filter(Boolean).join(" ")})${empresa ? ` · ${empresa}` : ""}`
             : "Cronograma"
       }
       accion={
@@ -168,7 +184,7 @@ export function TarjetaCronograma({ cliente, empresa, contratos, motos, document
     >
       {varios && (
         <div role="tablist" aria-label="Vehículos del cliente" className="-mt-1 mb-4 flex flex-wrap gap-2">
-          {enOrden.map((c, i) => {
+          {enOrden.map((c) => {
             const m = motos.get(c.moto_id);
             const elegido = c.id === contratoActivo;
             return (
@@ -180,7 +196,7 @@ export function TarjetaCronograma({ cliente, empresa, contratos, motos, document
                 onClick={() => alElegir(c.id)}
                 className={`flex min-h-11 flex-col items-start rounded-xl border-2 px-3 py-1.5 text-left leading-tight ${elegido ? "border-marca bg-marca-suave" : "border-borde bg-superficie hover:border-marca/60"}`}
               >
-                <span className="text-sm font-bold">{(c.tipo ?? "vehiculo") === "prestamo" ? "Préstamo" : `Vehículo ${i + 1}`}</span>
+                <span className="text-sm font-bold">{etiquetas.get(c.id)}</span>
                 <span className={`text-xs font-semibold ${(c.tipo ?? "vehiculo") === "prestamo" || m?.placa ? "" : "text-amarillo"}`}>
                   {(c.tipo ?? "vehiculo") === "prestamo" ? "dinero" : textoPlaca(m)}
                   {c.estado !== "activo" ? ` · ${NOMBRE_ESTADO_CONTRATO[c.estado]}` : ""}
@@ -188,6 +204,14 @@ export function TarjetaCronograma({ cliente, empresa, contratos, motos, document
               </button>
             );
           })}
+        </div>
+      )}
+      {contrato?.estado === "terminado" && (
+        <div className="mb-4">
+          <Aviso tipo="exito">
+            <b>{esPrestamo ? "Préstamo pagado" : "Contrato pagado"} completo.</b> Queda guardado aquí como historial. Si el cliente pide otro, regístralo
+            como nuevo (botones de arriba): así este no cambia.
+          </Aviso>
         </div>
       )}
       {contrato && moto && <VehiculosDelContrato contrato={contrato} principal={moto} motos={motos} />}

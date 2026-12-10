@@ -1,6 +1,6 @@
 "use client";
 import type { ReactNode } from "react";
-import { Campo, FRECUENCIAS, OpcionesBoton, Selector, Tarjeta, diaSemana, fechaLarga, formatoSoles } from "@/components/ui";
+import { Aviso, Campo, FRECUENCIAS, OpcionesBoton, Selector, Tarjeta, diaSemana, fechaLarga, formatoSoles } from "@/components/ui";
 import { TIPOS_MOTO } from "@/lib/placa";
 import { fechaCuota } from "@/lib/supabase/reglas";
 import type { Frecuencia } from "@/types/database";
@@ -42,19 +42,21 @@ interface Props {
   fotos?: ReactNode;
   /** comprobantes de las cuotas que ya venía pagando (van justo debajo de "cuotas pagadas") */
   comprobantes?: ReactNode;
+  /** ya pagado completo: su cronograma queda como historial y no se cambia (lo nuevo se registra aparte) */
+  pagado?: boolean;
 }
 
 /**
  * La moto (placa) y el cronograma de pagos del cliente, en dos tarjetas.
  * Sirve al crear y al editar; el contrato en papel se llena aparte.
  */
-export function MotoYCronograma({ activa, alActivar, v, errores, alCambiar, conContrato, titulo, alQuitar, empresas, empresaCliente, guardadoPrestamo, fotos, comprobantes }: Props) {
+export function MotoYCronograma({ activa, alActivar, v, errores, alCambiar, conContrato, titulo, alQuitar, empresas, empresaCliente, guardadoPrestamo, fotos, comprobantes, pagado }: Props) {
   const esP = v.es_prestamo;
   const visible = activa !== false;
   const id = titulo.replace(/\W+/g, "-").toLowerCase();
   const tituloM = esP ? titulo.replace("Vehículo", "Préstamo") : titulo;
   // se muestra el selector al registrar algo nuevo y también al editar un vehículo (por si fue un error y era préstamo)
-  const puedeElegirTipo = !conContrato || !guardadoPrestamo;
+  const puedeElegirTipo = (!conContrato || !guardadoPrestamo) && !pagado;
   return (
     <>
       <Tarjeta
@@ -67,6 +69,14 @@ export function MotoYCronograma({ activa, alActivar, v, errores, alCambiar, conC
           )
         }
       >
+        {pagado && (
+          <div className="mb-4">
+            <Aviso tipo="exito">
+              <b>{esP ? "Préstamo pagado" : "Contrato pagado"} completo.</b> Queda guardado como historial y su cronograma ya no se cambia. Si el cliente
+              pide otro {esP ? "préstamo" : "vehículo"}, usa <b>{esP ? "“+ Registrar un préstamo”" : "“+ Registrar otro vehículo”"}</b> al final de esta página.
+            </Aviso>
+          </div>
+        )}
         {/* elegir si es vehículo o préstamo de dinero (un préstamo no tiene vehículo). Al editar un vehículo, permite corregirlo a préstamo */}
         {puedeElegirTipo && (
           <div className="mb-4">
@@ -143,13 +153,18 @@ export function MotoYCronograma({ activa, alActivar, v, errores, alCambiar, conC
 
       {visible && (
         <Tarjeta titulo={`Cronograma de pagos${tituloM === "Vehículo" || tituloM === "Préstamo" ? "" : ` · ${tituloM}`}`}>
-          <CamposCronograma v={v} errores={errores} alCambiar={alCambiar} comprobantes={comprobantes} />
+          {/* ya pagado: se ve, pero no se puede cambiar (fieldset deshabilitado) */}
+          <fieldset disabled={pagado} className={`min-w-0 ${pagado ? "opacity-70" : ""}`}>
+            <CamposCronograma v={v} errores={errores} alCambiar={alCambiar} comprobantes={comprobantes} />
+          </fieldset>
           <p className="mt-4 text-sm text-tenue">
-            {conContrato
-              ? "Si cambias la cuota, el número de cuotas, la fecha o la frecuencia, el cronograma se vuelve a armar y los pagos ya registrados se aplican de nuevo."
-              : esP
-                ? "El préstamo se cobra por cuotas; no necesita contrato en papel."
-                : "El contrato en papel se llena después: el cliente saldrá en Datos pendientes → Contratos hasta que lo llenes, lo imprimas y subas el firmado."}
+            {pagado
+              ? "Pagado completo: este cronograma ya no se cambia."
+              : conContrato
+                ? "Si cambias la cuota, el número de cuotas, la fecha o la frecuencia, el cronograma se vuelve a armar y los pagos ya registrados se aplican de nuevo."
+                : esP
+                  ? "El préstamo se cobra por cuotas; no necesita contrato en papel."
+                  : "El contrato en papel se llena después: el cliente saldrá en Datos pendientes → Contratos hasta que lo llenes, lo imprimas y subas el firmado."}
           </p>
         </Tarjeta>
       )}

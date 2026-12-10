@@ -85,7 +85,7 @@ export default function FichaCliente() {
                 Editar
               </BotonEnlace>
             )}
-            <AccionPrincipal clienteId={cliente.id} contratoId={estado?.contrato_id} esAdmin={esAdmin} />
+            <AccionPrincipal clienteId={cliente.id} contratoId={estado?.contrato_id} esAdmin={esAdmin} tuvoContratos={contratos.length > 0} />
           </>
         }
       />
@@ -107,6 +107,7 @@ export default function FichaCliente() {
       </div>
 
       {contratos.length === 0 && esAdmin && <FaltaContrato clienteId={cliente.id} />}
+      {contratos.length > 0 && esAdmin && <NuevoServicio cliente={cliente} terminoTodo={info.estados.length === 0} />}
       {contratos.length > 0 && (
         <TarjetaCronograma
           cliente={cliente}
@@ -134,15 +135,18 @@ function DocumentoCliente({ dni, tipo }: { dni: string | null; tipo?: Cliente["t
   return <span className={dni ? "num" : "font-semibold text-amarillo"}>{textoDocumento(dni, tipo)}</span>;
 }
 
-/** Con contrato activo: registrar pago (todos). Sin contrato: crear uno (solo el dueño). */
-function AccionPrincipal({ clienteId, contratoId, esAdmin }: { clienteId: string; contratoId?: string; esAdmin: boolean }) {
+/**
+ * Con contrato activo: registrar pago (todos). Sin ningún contrato: crear uno (solo el dueño).
+ * Si ya terminó de pagar todo, los botones de "nuevo préstamo / vehículo" van en el aviso verde (NuevoServicio).
+ */
+function AccionPrincipal({ clienteId, contratoId, esAdmin, tuvoContratos }: { clienteId: string; contratoId?: string; esAdmin: boolean; tuvoContratos: boolean }) {
   if (contratoId)
     return (
       <BotonEnlace href={`/pagos/nuevo?contrato=${contratoId}`} tamano="grande">
         Registrar pago
       </BotonEnlace>
     );
-  if (!esAdmin) return null;
+  if (!esAdmin || tuvoContratos) return null;
   return (
     <BotonEnlace href={`/contratos/nuevo?cliente=${clienteId}`} tamano="grande">
       Crear contrato
@@ -161,6 +165,43 @@ function VehiculoCliente({ moto, placa }: { moto?: Moto; placa?: string | null }
   );
 }
 
+/**
+ * Para darle otro préstamo o vehículo a un cliente que ya tiene (o tuvo) contratos. Lo anterior queda guardado
+ * tal cual en su ficha (pestañas del cronograma); nunca se edita un préstamo ya pagado para reusarlo.
+ * Si ya terminó de pagar todo, sale destacado; si aún paga algo, discreto.
+ */
+function NuevoServicio({ cliente, terminoTodo }: { cliente: Cliente; terminoTodo: boolean }) {
+  const nombre = cliente.nombres.split(" ")[0];
+  const botones = (
+    <div className="flex flex-wrap gap-2">
+      <BotonEnlace href={`/prestamos/nuevo?cliente=${cliente.id}`} variante={terminoTodo ? "primario" : "secundario"}>
+        + Nuevo préstamo
+      </BotonEnlace>
+      <BotonEnlace href={`/contratos/nuevo?cliente=${cliente.id}`} variante="secundario">
+        + Nuevo vehículo y contrato
+      </BotonEnlace>
+    </div>
+  );
+  if (terminoTodo)
+    return (
+      <section aria-label="Cliente sin deudas" className="mt-4 flex flex-col gap-3 rounded-2xl border-2 border-verde/50 bg-verde-suave p-4 sm:flex-row sm:items-center">
+        <div className="flex-1">
+          <p className="font-bold text-verde">✓ {nombre} ya terminó de pagar todo</p>
+          <p className="text-sm">
+            Sus préstamos y vehículos quedan guardados abajo como historial. Si sigue con la empresa, regístrale uno <b>nuevo</b>: no edites el que ya pagó.
+          </p>
+        </div>
+        {botones}
+      </section>
+    );
+  return (
+    <div className="mt-4 flex flex-col gap-2 rounded-2xl border border-borde bg-superficie p-3 sm:flex-row sm:items-center">
+      <p className="flex-1 text-sm text-tenue">¿Otro préstamo o vehículo para {nombre}? Se registra aparte, con su propio cronograma.</p>
+      {botones}
+    </div>
+  );
+}
+
 /** Cliente registrado sin contrato: lleva al paso 2 (moto, placa, cronograma y contrato). */
 function FaltaContrato({ clienteId }: { clienteId: string }) {
   return (
@@ -169,7 +210,12 @@ function FaltaContrato({ clienteId }: { clienteId: string }) {
         <p className="font-bold">Falta el paso 2: vehículo, placa y cronograma</p>
         <p className="text-sm">Este cliente aún no tiene vehículo ni cronograma de pagos. Regístralos con el contrato: sale listo para imprimir y firmar.</p>
       </div>
-      <BotonEnlace href={`/contratos/nuevo?cliente=${clienteId}`}>Registrar vehículo y contrato →</BotonEnlace>
+      <div className="flex flex-wrap gap-2">
+        <BotonEnlace href={`/contratos/nuevo?cliente=${clienteId}`}>Registrar vehículo y contrato →</BotonEnlace>
+        <BotonEnlace href={`/prestamos/nuevo?cliente=${clienteId}`} variante="secundario">
+          o darle un préstamo
+        </BotonEnlace>
+      </div>
     </div>
   );
 }

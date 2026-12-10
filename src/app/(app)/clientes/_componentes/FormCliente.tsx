@@ -536,7 +536,7 @@ function ListaVehiculos({
       {vehiculos.items.map((x, n) => (
         <MotoYCronograma
           key={x.clave}
-          titulo={vehiculos.items.length > 1 ? `Vehículo ${n + 1}` : "Vehículo"}
+          titulo={`${vehiculos.items.length > 1 ? `Vehículo ${n + 1}` : "Vehículo"}${x.actual?.contrato?.estado === "terminado" ? " · pagado completo" : ""}`}
           activa={x.actual || n > 0 ? null : x.activo}
           alActivar={(a) => vehiculos.activar(x.clave, a)}
           alQuitar={!x.actual && n > 0 ? () => alQuitar(x.clave) : undefined}
@@ -548,6 +548,7 @@ function ListaVehiculos({
           errores={x.errores}
           conContrato={!!x.actual?.contrato}
           guardadoPrestamo={(x.actual?.contrato?.tipo ?? "vehiculo") === "prestamo"}
+          pagado={x.actual?.contrato?.estado === "terminado"}
           alCambiar={(cambio) => vehiculos.cambiar(x.clave, cambio)}
         />
       ))}

@@ -1052,6 +1052,35 @@ export function crearDatosSimulados(): Datos {
       actualizarEstadoContrato(s, p.contrato_id);
       guardar(s);
     },
+    async editarComprobantePago(args) {
+      await pausa();
+      const s = leer();
+      exigirDueno(s);
+      const p = s.pagos.find((x) => x.id === args.pago_id);
+      if (!p) throw new ErrorDatos("NO_EXISTE", "El pago no existe.");
+      if (p.anulado) throw new ErrorDatos("ANULADO", "Este pago está anulado: no se puede editar.");
+      if (!args.medio) throw new ErrorDatos("DATOS", "Elige el medio de pago.");
+      if (!args.foto_ruta !== !args.foto_hash) throw new ErrorDatos("SIN_FOTO");
+      const efectivo = args.medio === "efectivo";
+      const nro = efectivo ? null : args.nro_operacion?.trim() || null;
+      const vivos = s.pagos.filter((x) => !x.anulado && x.id !== p.id);
+      if (!efectivo) {
+        if (!nro) throw new ErrorDatos("DATOS", "Escribe el número de operación.");
+        const cuenta = s.cuentas.find((c) => c.id === args.cuenta_id);
+        if (!cuenta || (!cuenta.activa && cuenta.id !== p.cuenta_id)) throw new ErrorDatos("DATOS", "Elige la cuenta donde llegó el dinero.");
+        if (vivos.some((x) => x.nro_operacion?.trim() === nro)) throw new ErrorDatos("OPERACION_REPETIDA");
+      }
+      if (args.foto_hash && vivos.some((x) => x.foto_hash === args.foto_hash)) throw new ErrorDatos("IMAGEN_REPETIDA");
+      p.medio = args.medio;
+      p.cuenta_id = efectivo ? null : args.cuenta_id;
+      p.nro_operacion = nro;
+      p.entidad_origen = args.medio === "banco" ? args.entidad_origen?.trim().slice(0, 60) || null : null;
+      if (args.foto_ruta && args.foto_hash) {
+        p.foto_ruta = args.foto_ruta;
+        p.foto_hash = args.foto_hash;
+      }
+      guardar(s);
+    },
     async marcarRecordatorio(contratoId) {
       await pausa();
       const s = leer();

@@ -18,10 +18,12 @@ function NuevoContrato() {
   if (error) return <Aviso tipo="error">{error}</Aviso>;
   if (!info) return null;
   const hoy = fechaLima();
+  // un cliente que ya tuvo contratos (por ejemplo, terminó de pagar y sigue con la empresa) no está en el "paso 2"
+  const yaTuvo = !!clienteId && info.contratos.some((c) => c.cliente_id === clienteId);
   return (
     <>
       <TituloPagina
-        titulo={clienteId ? "Paso 2 de 2: vehículo, placa y contrato" : "Nuevo contrato"}
+        titulo={clienteId ? (yaTuvo ? "Nuevo vehículo y contrato" : "Paso 2 de 2: vehículo, placa y contrato") : "Nuevo contrato"}
         sub="Llena el contrato paso a paso: vehículo y placa, cuotas y fechas. Al final se crea con su cronograma de pagos y sale listo para imprimir; aparte solo queda subir el contrato firmado."
       />
       <AsistenteContrato

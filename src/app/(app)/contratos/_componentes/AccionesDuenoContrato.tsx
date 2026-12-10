@@ -21,7 +21,8 @@ export function AccionesDuenoContrato({ contrato, placa, clienteId, alCambiar }:
   if (!esAdmin) return null;
   return (
     <>
-      {contrato.estado !== "anulado" && (
+      {/* un contrato cerrado o ya pagado completo no se edita: queda como historial (lo nuevo se registra aparte) */}
+      {contrato.estado === "activo" && (
         <Boton variante="secundario" tamano="grande" onClick={() => setModal("editar")}>
           Editar
         </Boton>

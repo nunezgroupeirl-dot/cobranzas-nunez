@@ -557,6 +557,21 @@ export function crearDatosReales(): Datos {
     async editarPago(pagoId, monto, fecha) {
       lanzar((await sb.rpc("editar_pago", { p_pago_id: pagoId, p_monto: monto, p_fecha: fecha })).error);
     },
+    async editarComprobantePago(args) {
+      lanzar(
+        (
+          await sb.rpc("editar_comprobante_pago", {
+            p_pago_id: args.pago_id,
+            p_medio: args.medio,
+            p_cuenta_id: args.cuenta_id,
+            p_nro_operacion: args.nro_operacion,
+            p_entidad_origen: args.entidad_origen,
+            p_foto_ruta: args.foto_ruta,
+            p_foto_hash: args.foto_hash,
+          })
+        ).error,
+      );
+    },
     async marcarRecordatorio(contratoId) {
       lanzar((await sb.rpc("marcar_recordatorio", { p_contrato_id: contratoId })).error);
     },

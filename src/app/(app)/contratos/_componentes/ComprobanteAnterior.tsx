@@ -112,10 +112,11 @@ export function CronogramaConComprobantes({ contrato, cuotas, alGuardar }: Props
       <ModalVoucher
         numero={viendo}
         aportes={viendo === null ? [] : (reparto.get(viendo) ?? [])}
+        contrato={contrato}
         cuentas={cuentas ?? []}
         alCerrar={() => setViendo(null)}
-        alEditado={() => {
-          setAviso("Fecha del pago corregida. El estado de las cuotas se recalculó.");
+        alEditado={(mensaje) => {
+          setAviso(mensaje);
           setViendo(null);
           alGuardar();
         }}
@@ -128,15 +129,17 @@ export function CronogramaConComprobantes({ contrato, cuotas, alGuardar }: Props
 function ModalVoucher({
   numero,
   aportes,
+  contrato,
   cuentas,
   alCerrar,
   alEditado,
 }: {
   numero: number | null;
   aportes: { pago: Pago; monto: number }[];
+  contrato: Contrato;
   cuentas: Cuenta[];
   alCerrar: () => void;
-  alEditado: () => void;
+  alEditado: (mensaje: string) => void;
 }) {
   const nombreCuenta = (id: string | null) => cuentas.find((c) => c.id === id)?.nombre;
   return (
@@ -148,7 +151,7 @@ function ModalVoucher({
             <div className="flex flex-col gap-1 text-sm">
               <p className="num text-xl font-extrabold">{formatoSoles(p.monto)}</p>
               {monto !== p.monto && <p className="text-tenue">De este pago, {formatoSoles(monto)} fueron para esta cuota.</p>}
-              <FechaPago pago={p} alEditado={alEditado} />
+              <FechaPago pago={p} alEditado={() => alEditado("Pago corregido. El estado de las cuotas se recalculó.")} />
               <p>
                 <b>Medio:</b> {textoMedio(NOMBRE_MEDIO[p.medio], p.entidad_origen)}
                 {nombreCuenta(p.cuenta_id) ? ` · ${nombreCuenta(p.cuenta_id)}` : ""}
@@ -159,6 +162,7 @@ function ModalVoucher({
                 </p>
               )}
               {p.cuotas_anteriores?.length ? <p className="font-semibold text-marca">Comprobante de pago anterior (cuaderno)</p> : null}
+              <CambiarComprobante pago={p} contrato={contrato} cuentas={cuentas} alEditado={() => alEditado("Comprobante corregido: se guardó la captura y el medio de pago nuevos.")} />
               <p className="text-tenue">
                 Registró: {p.registrado_por_nombre || "—"} · {formatoFechaHora(p.creado_en)}
               </p>
@@ -229,6 +233,156 @@ function FechaPago({ pago, alEditado }: { pago: Pago; alEditado: () => void }) {
         </button>
       )}
     </p>
+  );
+}
+
+/** "Otra entidad": transferencia desde un banco o billetera que no está entre las cuentas. Se guarda como banco. */
+const OTRA = "otra";
+const OPCIONES_MEDIO_EDITAR = [...OPCIONES_MEDIO.map((o) => ({ valor: o.valor as string, texto: o.texto })), { valor: OTRA, texto: "Otra entidad" }];
+
+/**
+ * El dueño corrige el comprobante de un pago registrado con un error: la captura (p. ej. se subió la de un Yape
+ * pero el pago fue por Plin), el medio de pago, la cuenta destino, el n.º de operación y la entidad de origen.
+ * El monto y la fecha se corrigen con "Corregir pago". Si no se sube otra captura, se queda la que tenía.
+ * La captura anterior no se borra y la auditoría guarda el antes y el después.
+ */
+function CambiarComprobante({ pago, contrato, cuentas, alEditado }: { pago: Pago; contrato: Contrato; cuentas: Cuenta[]; alEditado: () => void }) {
+  const { datos, esDueno, empresas } = useSesion();
+  const inicial = pago.medio === "banco" && pago.entidad_origen ? OTRA : pago.medio;
+  const [editando, setEditando] = useState(false);
+  const [eleccion, setEleccion] = useState<string>(inicial);
+  const [entidad, setEntidad] = useState(pago.entidad_origen ?? "");
+  const [cuentaId, setCuentaId] = useState(pago.cuenta_id ?? "");
+  const [nroOp, setNroOp] = useState(pago.nro_operacion ?? "");
+  const [foto, setFoto] = useState<File | null>(null);
+  const [errores, setErrores] = useState<Record<string, string>>({});
+  const [error, setError] = useState<string | null>(null);
+  const [guardando, setGuardando] = useState(false);
+  const enviando = useRef(false);
+
+  const otra = eleccion === OTRA;
+  const medio: MedioPago = otra ? "banco" : (eleccion as MedioPago);
+  const efectivo = medio === "efectivo";
+  const nombreEmpresa = useMemo(() => new Map(empresas.map((e) => [e.id, e.nombre])), [empresas]);
+  // igual que al registrar: primero las cuentas de la empresa del contrato; un depósito en agente llega a una cuenta de banco
+  const opcionesCuenta = opcionesDeCuenta(
+    cuentas.filter((c) => c.medio === medio || (medio === "agente" && c.medio === "banco")),
+    contrato.empresa_id,
+    nombreEmpresa,
+  );
+
+  if (!esDueno || pago.anulado) return null;
+
+  const cerrar = () => {
+    setEditando(false);
+    setEleccion(inicial);
+    setEntidad(pago.entidad_origen ?? "");
+    setCuentaId(pago.cuenta_id ?? "");
+    setNroOp(pago.nro_operacion ?? "");
+    setFoto(null);
+    setErrores({});
+    setError(null);
+  };
+
+  const cambiarMedio = (v: string) => {
+    setEleccion(v);
+    // la cuenta elegida ya no sirve si es de otro medio
+    const m: MedioPago = v === OTRA ? "banco" : (v as MedioPago);
+    const cuenta = cuentas.find((c) => c.id === cuentaId);
+    if (!cuenta || !(cuenta.medio === m || (m === "agente" && cuenta.medio === "banco"))) setCuentaId("");
+  };
+
+  const guardar = async () => {
+    if (enviando.current) return;
+    const e: Record<string, string> = {};
+    if (otra && !entidad.trim()) e.entidad = "Escribe de qué entidad hizo el pago (Lemon, Scotiabank…).";
+    if (!efectivo && !cuentaId) e.cuenta = "Elige la cuenta donde llegó el dinero.";
+    if (!efectivo && !nroOp.trim()) e.nro = "Escribe el número de operación.";
+    setErrores(e);
+    if (Object.keys(e).length) return;
+
+    enviando.current = true;
+    setGuardando(true);
+    setError(null);
+    let ruta: string | null = null;
+    try {
+      const subida = foto ? await prepararFotoPago(datos, contrato.empresa_id, contrato.cliente_id, foto) : null;
+      ruta = subida?.ruta ?? null;
+      await datos.editarComprobantePago({
+        pago_id: pago.id,
+        medio,
+        cuenta_id: efectivo ? null : cuentaId,
+        nro_operacion: efectivo ? null : nroOp.trim(),
+        entidad_origen: otra ? entidad.trim() : null,
+        foto_ruta: subida?.ruta ?? null,
+        foto_hash: subida?.hash ?? null,
+      });
+      setEditando(false);
+      setFoto(null);
+      alEditado();
+    } catch (err) {
+      if (ruta) await borrarFoto(datos, "evidencias", ruta); // si la base rechaza, la foto nueva no se queda
+      setError(mensajeDeError(err));
+    } finally {
+      setGuardando(false);
+      enviando.current = false;
+    }
+  };
+
+  if (!editando)
+    return (
+      <p>
+        <button type="button" onClick={() => setEditando(true)} className="text-xs font-bold text-marca underline">
+          Cambiar captura o medio de pago
+        </button>
+      </p>
+    );
+
+  return (
+    <div className="mt-1 flex flex-col gap-3 rounded-xl border border-marca/40 bg-marca-suave/40 p-3">
+      <p className="font-semibold">Corregir el comprobante</p>
+      {error && <Aviso tipo="error">{error}</Aviso>}
+      <OpcionesBoton etiqueta="Medio de pago" opciones={OPCIONES_MEDIO_EDITAR} valor={eleccion} alCambiar={cambiarMedio} obligatorio />
+      {otra && (
+        <Campo etiqueta="¿De qué entidad pagó?" value={entidad} onChange={(e) => setEntidad(e.target.value)} error={errores.entidad} obligatorio maxLength={60} />
+      )}
+      {!efectivo && (
+        <>
+          <Selector
+            etiqueta="Cuenta destino"
+            opciones={opcionesCuenta}
+            value={cuentaId}
+            onChange={(e) => setCuentaId(e.target.value)}
+            error={errores.cuenta}
+            obligatorio
+            vacio="Elige…"
+          />
+          <Campo
+            etiqueta="N.º de operación"
+            inputMode="numeric"
+            value={nroOp}
+            onChange={(e) => setNroOp(e.target.value.trim())}
+            error={errores.nro}
+            obligatorio
+            className="num font-semibold"
+            autoComplete="off"
+          />
+        </>
+      )}
+      <div>
+        <p className="mb-1 text-sm font-semibold">Captura nueva</p>
+        <FotoVoucher foto={foto} efectivo={efectivo} alCambiar={setFoto} />
+        <p className="mt-1 text-xs text-tenue">Si no subes otra, se queda la captura actual.</p>
+      </div>
+      <div className="flex gap-2">
+        <Boton tamano="chico" cargando={guardando} onClick={guardar}>
+          Guardar comprobante
+        </Boton>
+        <Boton variante="secundario" tamano="chico" onClick={cerrar}>
+          Cancelar
+        </Boton>
+      </div>
+    </div>
   );
 }
 

@@ -344,6 +344,21 @@ export interface RegistrarPagoArgs {
   entidad_origen?: string | null;
 }
 
+/**
+ * Corregir el comprobante de un pago (solo el dueño): la captura, el medio, la cuenta, el n.º de operación y la
+ * entidad de origen. Sin foto nueva (ruta y hash nulos) se queda la que tenía. El monto y la fecha van aparte.
+ */
+export interface EditarComprobanteArgs {
+  pago_id: string;
+  medio: MedioPago;
+  cuenta_id: string | null;
+  nro_operacion: string | null;
+  /** "Otra entidad" (se guarda como banco): de qué banco o billetera hizo la transferencia */
+  entidad_origen: string | null;
+  foto_ruta: string | null;
+  foto_hash: string | null;
+}
+
 /** Comprobante de cuotas pagadas antes del sistema (del cuaderno). El monto es la suma de esas cuotas. */
 export type RegistrarPagoAnteriorArgs = Omit<RegistrarPagoArgs, "monto"> & { cuotas: number[] };
 

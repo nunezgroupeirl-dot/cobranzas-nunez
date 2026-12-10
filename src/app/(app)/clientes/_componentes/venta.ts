@@ -507,8 +507,11 @@ export function ventaDe(hoy: string, { moto, contrato, extras = [] }: VentaActua
 /** Al editar: actualiza la moto y el cronograma solo si cambiaron; si aún no tenía, los crea. */
 export async function guardarEdicion(datos: Datos, cliente: Cliente, v: Venta, actual: VentaActual, hechos: Hechos): Promise<void> {
   const { moto, contrato } = actual;
+  // un préstamo o contrato ya pagado completo queda como historial: su cronograma no se rehace
+  // (cambiarle la fecha movía las cuotas y les volvía a aplicar los pagos viejos). Lo nuevo se registra aparte.
+  const pagado = contrato?.estado === "terminado";
   // se registró por error como vehículo y ahora se corrige a préstamo: archiva la moto y deja el contrato como préstamo
-  const convertirAPrestamo = !!contrato && (contrato.tipo ?? "vehiculo") !== "prestamo" && v.es_prestamo;
+  const convertirAPrestamo = !!contrato && !pagado && (contrato.tipo ?? "vehiculo") !== "prestamo" && v.es_prestamo;
   if (convertirAPrestamo && !hechos.convertido) {
     await datos.convertirAPrestamo(contrato!.id);
     hechos.convertido = true;
@@ -532,6 +535,7 @@ export async function guardarEdicion(datos: Datos, cliente: Cliente, v: Venta, a
     await guardarVenta(datos, cliente, v, hechos);
     return;
   }
+  if (pagado) return;
   const nuevo = {
     monto_cuota: Number(v.cuota),
     nro_cuotas: Number(v.nro_cuotas),
