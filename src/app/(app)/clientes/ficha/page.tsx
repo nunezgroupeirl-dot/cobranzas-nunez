@@ -107,7 +107,12 @@ export default function FichaCliente() {
       </div>
 
       {contratos.length === 0 && esAdmin && <FaltaContrato clienteId={cliente.id} />}
-      {contratos.length > 0 && esAdmin && <NuevoServicio cliente={cliente} terminoTodo={info.estados.length === 0} />}
+      {contratos.length > 0 && esAdmin && (
+        <NuevoServicio
+          cliente={cliente}
+          situacion={info.estados.length > 0 ? "activo" : contratos.every((c) => c.estado === "terminado") ? "pago_todo" : "sin_activos"}
+        />
+      )}
       {contratos.length > 0 && (
         <TarjetaCronograma
           cliente={cliente}
@@ -170,8 +175,9 @@ function VehiculoCliente({ moto, placa }: { moto?: Moto; placa?: string | null }
  * tal cual en su ficha (pestañas del cronograma); nunca se edita un préstamo ya pagado para reusarlo.
  * Si ya terminó de pagar todo, sale destacado; si aún paga algo, discreto.
  */
-function NuevoServicio({ cliente, terminoTodo }: { cliente: Cliente; terminoTodo: boolean }) {
+function NuevoServicio({ cliente, situacion }: { cliente: Cliente; situacion: "activo" | "pago_todo" | "sin_activos" }) {
   const nombre = cliente.nombres.split(" ")[0];
+  const terminoTodo = situacion === "pago_todo";
   const botones = (
     <div className="flex flex-wrap gap-2">
       <BotonEnlace href={`/prestamos/nuevo?cliente=${cliente.id}`} variante={terminoTodo ? "primario" : "secundario"}>
@@ -190,6 +196,17 @@ function NuevoServicio({ cliente, terminoTodo }: { cliente: Cliente; terminoTodo
           <p className="text-sm">
             Sus préstamos y vehículos quedan guardados abajo como historial. Si sigue con la empresa, regístrale uno <b>nuevo</b>: no edites el que ya pagó.
           </p>
+        </div>
+        {botones}
+      </section>
+    );
+  // sin contratos activos porque alguno se cerró (vehículo recuperado o pasado a otra persona): no "terminó de pagar"
+  if (situacion === "sin_activos")
+    return (
+      <section aria-label="Cliente sin contratos activos" className="mt-4 flex flex-col gap-3 rounded-2xl border border-borde bg-superficie p-4 sm:flex-row sm:items-center">
+        <div className="flex-1">
+          <p className="font-bold">{nombre} no tiene contratos activos</p>
+          <p className="text-sm text-tenue">Sus contratos cerrados quedan abajo como historial, con sus pagos. Si vuelve con la empresa, regístrale uno nuevo.</p>
         </div>
         {botones}
       </section>

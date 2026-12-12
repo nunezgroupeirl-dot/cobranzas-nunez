@@ -617,6 +617,32 @@ export function crearDatosSimulados(): Datos {
       const s = leer();
       exigirAdmin(s);
       const { placa, placa_tramite } = normalizarPlaca(m.placa, m.placa_tramite);
+      // placa que ya existe en un vehículo libre: se le registra a este cliente como vehículo nuevo (igual que en real.ts)
+      const previo = !m.id && placa ? s.motos.find((x) => x.placa === placa) : undefined;
+      if (previo) {
+        const suyos = s.contratos.filter((c) => c.moto_id === previo.id || c.id === previo.contrato_id);
+        const nombre = (cid: string | null) => s.clientes.find((c) => c.id === cid)?.nombres ?? "otro cliente";
+        const activo = suyos.find((c) => c.estado === "activo");
+        if (activo && activo.cliente_id === m.cliente_id) throw new ErrorDatos("PLACA_REPETIDA", "Ya existe un vehículo con esa placa.");
+        if (activo)
+          throw new ErrorDatos(
+            "VEHICULO_OCUPADO",
+            `El vehículo ${placa} tiene un contrato activo con ${nombre(activo.cliente_id)}. Para dárselo a otra persona, primero ciérrale ese contrato (Ver contrato → Cerrar contrato).`,
+          );
+        if (previo.cliente_id && previo.cliente_id !== m.cliente_id && !previo.archivado)
+          throw new ErrorDatos(
+            "VEHICULO_OCUPADO",
+            `El vehículo ${placa} está registrado a nombre de ${nombre(previo.cliente_id)}. Si ya no es suyo, quítaselo primero (ciérrale el contrato o archiva el vehículo) y vuelve a intentar.`,
+          );
+        if (m.empresa_id && m.empresa_id !== previo.empresa_id && suyos.some((c) => c.cliente_id !== m.cliente_id))
+          throw new ErrorDatos(
+            "OTRA_EMPRESA",
+            `El vehículo ${placa} es de ${s.empresas.find((e) => e.id === previo.empresa_id)?.nombre ?? "su empresa"}: regístralo en esa misma empresa (pasarlo a otra cambiaría también la empresa del contrato cerrado del cliente anterior).`,
+          );
+        Object.assign(previo, { ...m, placa, placa_tramite, archivado: false, archivado_en: null, archivado_motivo: null, contrato_id: m.contrato_id ?? null, id: previo.id });
+        guardar(s);
+        return previo;
+      }
       if (placa && s.motos.some((x) => x.placa === placa && x.id !== m.id)) throw new ErrorDatos("PLACA_REPETIDA", "Ya existe un vehículo con esa placa.");
       if (m.id) {
         const i = s.motos.findIndex((x) => x.id === m.id);

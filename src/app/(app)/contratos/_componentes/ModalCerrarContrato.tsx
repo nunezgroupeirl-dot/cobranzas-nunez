@@ -54,10 +54,11 @@ export function ModalCerrarContrato({ contratoId, placa, abierto, alCerrar, alTe
     >
       <div className="flex flex-col gap-3">
         <p>
-          El contrato deja de contar como deuda y sale de ¿Quién no paga?. La moto <b>{placa}</b> queda libre para un contrato nuevo. Los pagos registrados se
-          conservan.
+          El contrato deja de contar como deuda y sale de ¿Quién no paga?. La moto <b>{placa}</b> queda libre: se le puede hacer un contrato nuevo a este u
+          otro cliente (al registrarla con su placa, pasa a ese cliente como vehículo nuevo). El cronograma y los pagos de este contrato se conservan en la
+          ficha de este cliente.
         </p>
-        <AreaTexto etiqueta="Motivo" value={motivo} onChange={(e) => setMotivo(e.target.value)} placeholder="Ej.: vehículo recuperado por falta de pago" obligatorio />
+        <AreaTexto etiqueta="Motivo" value={motivo} onChange={(e) => setMotivo(e.target.value)} placeholder="Ej.: vehículo recuperado por falta de pago, o se lo pasamos a otra persona" obligatorio />
         {error && <Aviso tipo="error">{error}</Aviso>}
       </div>
     </Modal>

@@ -214,6 +214,14 @@ export function TarjetaCronograma({ cliente, empresa, contratos, motos, document
           </Aviso>
         </div>
       )}
+      {contrato?.estado === "anulado" && (
+        <div className="mb-4">
+          <Aviso tipo="info">
+            <b>Contrato cerrado{contrato.cerrado_motivo ? `: ${contrato.cerrado_motivo}` : ""}.</b> Queda aquí como historial, con sus pagos; ya no cuenta como
+            deuda.{moto && moto.cliente_id && moto.cliente_id !== contrato.cliente_id ? " El vehículo ahora está registrado a nombre de otro cliente." : ""}
+          </Aviso>
+        </div>
+      )}
       {contrato && moto && <VehiculosDelContrato contrato={contrato} principal={moto} motos={motos} />}
       {moto && (
         <details className="mb-4 rounded-xl border border-borde p-3" open={fotosMoto.length > 0}>

@@ -95,6 +95,38 @@ type PagoConPerfil = Omit<Pago, "registrado_por_nombre"> & { perfil: { nombre: s
 
 export function crearDatosReales(): Datos {
   const sb = supabaseNavegador();
+
+  /**
+   * Antes de registrarle a un cliente un vehículo cuya placa ya existe: solo se puede si está libre.
+   * Con contrato activo (de otro cliente o del mismo) o a nombre de otro cliente, se explica qué hacer primero.
+   * Si cambia de empresa y tuvo contratos de otro cliente, se pide dejarlo en la misma empresa: la base le cambiaría
+   * la empresa también al contrato cerrado del cliente anterior (y con él, sus pagos en los reportes).
+   */
+  async function exigirVehiculoLibre(v: Moto, clienteId: string | null, empresaId: string | null) {
+    const placa = v.placa ?? "";
+    const filtro = v.contrato_id ? `moto_id.eq.${v.id},id.eq.${v.contrato_id}` : `moto_id.eq.${v.id}`;
+    const suyos = await todas<{ id: string; cliente_id: string; estado: string }>((a, b) => sb.from("contratos").select("id, cliente_id, estado").or(filtro).order("id").range(a, b));
+    const nombre = async (cid: string) => fila<{ nombres: string }>(await sb.from("clientes").select("nombres").eq("id", cid).maybeSingle())?.nombres ?? "otro cliente";
+    const activo = suyos.find((c) => c.estado === "activo");
+    if (activo && activo.cliente_id === clienteId) throw new ErrorDatos("REPETIDO", "Ya existe un vehículo con esa placa.");
+    if (activo)
+      throw new ErrorDatos(
+        "VEHICULO_OCUPADO",
+        `El vehículo ${placa} tiene un contrato activo con ${await nombre(activo.cliente_id)}. Para dárselo a otra persona, primero ciérrale ese contrato (Ver contrato → Cerrar contrato).`,
+      );
+    if (v.cliente_id && v.cliente_id !== clienteId && !v.archivado)
+      throw new ErrorDatos(
+        "VEHICULO_OCUPADO",
+        `El vehículo ${placa} está registrado a nombre de ${await nombre(v.cliente_id)}. Si ya no es suyo, quítaselo primero (ciérrale el contrato o archiva el vehículo) y vuelve a intentar.`,
+      );
+    if (empresaId && empresaId !== v.empresa_id && suyos.some((c) => c.cliente_id !== clienteId)) {
+      const empresa = fila<{ nombre: string }>(await sb.from("empresas").select("nombre").eq("id", v.empresa_id).maybeSingle())?.nombre ?? "su empresa";
+      throw new ErrorDatos(
+        "OTRA_EMPRESA",
+        `El vehículo ${placa} es de ${empresa}: regístralo en esa misma empresa (pasarlo a otra cambiaría también la empresa del contrato cerrado del cliente anterior).`,
+      );
+    }
+  }
   const almacen = crearAlmacen(sb); // fotos: Worker con R2 o Supabase Storage
   /** Llama a la Edge Function "usuarios"; su mensaje de error en español viene en el cuerpo de la respuesta. */
   const funcionUsuarios = async (cuerpo: Record<string, unknown>, porDefecto: string) => {
@@ -280,6 +312,22 @@ export function crearDatosReales(): Datos {
     async guardarMoto(m) {
       const { id, ...resto } = m;
       const datos = { ...resto, ...normalizarPlaca(resto.placa, resto.placa_tramite) };
+      if (!id && datos.placa) {
+        // La placa ya existe: si ese vehículo quedó libre (al cliente anterior se le cerró el contrato), se le registra
+        // a este cliente como vehículo nuevo, en el mismo registro. El contrato cerrado del anterior, con su cronograma
+        // y sus pagos, no cambia: sigue en su ficha como historial.
+        const previo = fila<Moto>(await sb.from("motos").select(COLUMNAS_MOTO).eq("placa", datos.placa).maybeSingle());
+        if (previo) {
+          await exigirVehiculoLibre(previo, datos.cliente_id ?? null, datos.empresa_id ?? null);
+          const r = await sb
+            .from("motos")
+            .update({ ...datos, archivado: false, archivado_en: null, archivado_motivo: null, contrato_id: datos.contrato_id ?? null })
+            .eq("id", previo.id)
+            .select(COLUMNAS_MOTO)
+            .single();
+          return fila<Moto>(r) as Moto;
+        }
+      }
       const r = id
         ? await sb.from("motos").update(datos).eq("id", id).select(COLUMNAS_MOTO).single()
         : await sb.from("motos").insert(datos).select(COLUMNAS_MOTO).single();
