@@ -447,6 +447,7 @@ export function crearDatosReales(): Datos {
         p_interes_pct: args.interes_pct ?? null,
         p_interes_mes: args.interes_mes ?? null,
         p_gps_mes: args.gps_mes ?? null,
+        ...(args.cuotas_pagadas ? { p_cuotas_pagadas: args.cuotas_pagadas } : {}),
         ...(args.observaciones ? { p_observaciones: args.observaciones } : {}),
         ...(args.frecuencia && args.frecuencia !== "semanal" ? { p_frecuencia: args.frecuencia } : {}),
       });

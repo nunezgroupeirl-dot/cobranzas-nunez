@@ -1,6 +1,6 @@
 "use client";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useSesion } from "@/components/layout/Sesion";
 import { useEmpresa } from "@/components/layout/empresa";
 import {
@@ -18,8 +18,12 @@ import {
   sumarDias,
 } from "@/components/ui";
 import { CELULAR_2_VALIDO, limpiarCelular2 } from "@/lib/telefono";
+import { borrarFoto, prepararFotoPago, sha256 } from "@/lib/fotos";
 import { ubicacionValida } from "@/lib/mapa";
-import type { Cliente, TipoDoc } from "@/types/database";
+import { fechaCuota } from "@/lib/supabase/reglas";
+import type { Cliente, Cuenta, TipoDoc } from "@/types/database";
+import { ComprobantesPagadas } from "../../clientes/_componentes/ComprobantesPagadas";
+import { cuotasPorComprobar, problemaComprobantes } from "../../clientes/_componentes/venta";
 import { CamposPrestamo } from "./_componentes/CamposPrestamo";
 import { prestamoVacio, validarPrestamo, type Prestamo } from "./_componentes/prestamo";
 
@@ -76,6 +80,31 @@ function FormPrestamo() {
   const [errores, setErrores] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
   const [guardando, setGuardando] = useState(false);
+  const [avance, setAvance] = useState<string | null>(null);
+
+  // Cuotas que ya venía pagando (igual que en Registrar cliente): cada una con su comprobante y su captura.
+  const [cuentas, setCuentas] = useState<Cuenta[]>([]);
+  useEffect(() => {
+    datos
+      .cuentas()
+      .then(setCuentas)
+      .catch(() => undefined);
+  }, [datos]);
+  const nombresEmpresa = useMemo(() => new Map(empresas.map((e) => [e.id, e.nombre])), [empresas]);
+  // captura de cada comprobante (por su id) y su huella, para avisar si suben la misma en dos cuotas
+  const [archivos, setArchivos] = useState<Record<string, File>>({});
+  const [huellas, setHuellas] = useState<Record<string, string>>({});
+  const faltan = cuotasPorComprobar(v, 0);
+  /** Si la captura de ese comprobante es igual a la de otra cuota: el número de esa otra cuota. */
+  const repetidaDe = (id: string): number | null => {
+    const h = huellas[id];
+    if (!h || !archivos[id]) return null;
+    const cuota = (k: string) => Number(/-cuota-(\d+)$/.exec(k)?.[1] ?? 0);
+    const otro = Object.keys(huellas).find((k) => k !== id && huellas[k] === h && archivos[k] && cuota(k) < cuota(id));
+    return otro ? cuota(otro) || null : null;
+  };
+  // lo que ya quedó guardado: si algo falla a mitad, al reintentar no se crea otro cliente, otro préstamo ni otro pago
+  const hechos = useRef<{ cliente?: Cliente; contratoId?: string; comprobantes: Set<string> }>({ comprobantes: new Set() });
 
   const validar = () => {
     const e: Record<string, string> = {};
@@ -91,6 +120,9 @@ function FormPrestamo() {
     }
     if (!empresaId) e.empresa = "Elige la empresa.";
     Object.assign(e, validarPrestamo(v));
+    // cada cuota ya pagada lleva su comprobante con captura (no repetida), fecha, cuenta y N.º de operación
+    const comp = problemaComprobantes(v, 0, (id) => !!archivos[id], repetidaDe);
+    if (comp && !e.pagadas) e.comprobantes = comp;
     setErrores(e);
     return Object.keys(e).length === 0;
   };
@@ -100,11 +132,13 @@ function FormPrestamo() {
     if (!validar()) return;
     setGuardando(true);
     setError(null);
+    const h = hechos.current;
     try {
+      setAvance("Guardando el préstamo…");
       const cli =
         modo === "existente"
           ? cliente!
-          : await datos.guardarCliente({
+          : (h.cliente ??= await datos.guardarCliente({
               empresa_id: empresaId,
               nombres: nuevo.nombres.trim(),
               dni: nuevo.dni || null,
@@ -115,10 +149,10 @@ function FormPrestamo() {
               referencia: nuevo.referencia.trim() || null,
               recomendado_por: nuevo.recomendado_por.trim() || null,
               ubicacion: nuevo.ubicacion.trim() || null,
-            });
+            }));
       const usa = v.usar_capital && v.capital.trim() !== "";
       const enPct = usa && Number(v.capital) !== 0 ? Number(v.capital) > 12000 || Number(v.capital) < 2500 : false;
-      await datos.crearPrestamo({
+      const contratoId = (h.contratoId ??= await datos.crearPrestamo({
         cliente_id: cli.id,
         empresa_id: empresaId,
         monto_cuota: Number(v.cuota),
@@ -131,11 +165,42 @@ function FormPrestamo() {
         interes_pct: usa && enPct && v.interes.trim() ? Number(v.interes) : null,
         interes_mes: usa && !enPct && v.interes.trim() ? Number(v.interes) : null,
         gps_mes: usa && v.gps.trim() ? Number(v.gps) : null,
-      });
+        cuotas_pagadas: faltan.length,
+      }));
+      // Comprobantes de las cuotas que ya venía pagando: cada uno queda como pago anterior de su cuota
+      // (con el control de N.º de operación y captura repetidos). Uno por uno, para decir cuál falló.
+      const porRegistrar = v.comprobantes.filter((c) => !h.comprobantes.has(c.id) && c.cuotas.some((n) => faltan.includes(n)));
+      for (const [i, c] of porRegistrar.entries()) {
+        setAvance(`Registrando comprobantes: ${i + 1} de ${porRegistrar.length}…`);
+        const archivo = archivos[c.id];
+        if (!archivo) continue;
+        let ruta = "";
+        try {
+          // react-doctor-disable-next-line async-await-in-loop
+          const foto = await prepararFotoPago(datos, empresaId, cli.id, archivo);
+          ruta = foto.ruta;
+          // react-doctor-disable-next-line async-await-in-loop
+          await datos.registrarPagoAnterior({
+            contrato_id: contratoId,
+            cuotas: c.cuotas.filter((n) => faltan.includes(n)),
+            fecha_pago: c.fecha,
+            medio: c.medio,
+            cuenta_id: c.medio === "efectivo" ? null : c.cuenta_id,
+            nro_operacion: c.medio === "efectivo" ? null : c.nro_operacion.trim(),
+            foto_ruta: foto.ruta,
+            foto_hash: foto.hash,
+          });
+        } catch (err) {
+          if (ruta) void borrarFoto(datos, "evidencias", ruta); // la foto no quedó en ningún pago
+          throw new Error(`El préstamo ya quedó guardado, pero falló el comprobante de la cuota ${c.cuotas.join(", ")}: ${mensajeDeError(err)} Corrígelo y vuelve a tocar «Guardar préstamo».`);
+        }
+        h.comprobantes.add(c.id); // al reintentar, este ya no se vuelve a registrar
+      }
       router.push(`/clientes/ficha?id=${cli.id}`);
     } catch (err) {
       setError(mensajeDeError(err));
       setGuardando(false);
+      setAvance(null);
     }
   };
 
@@ -221,8 +286,39 @@ function FormPrestamo() {
           <p className="font-semibold text-marca">Préstamos personales</p>
           <p className="text-sm text-tenue">Préstamo de dinero en efectivo, sin vehículo.</p>
         </div>
-        <CamposPrestamo v={v} errores={errores} alCambiar={cambiarV} />
+        <CamposPrestamo
+          v={v}
+          errores={errores}
+          alCambiar={cambiarV}
+          comprobantes={
+            <ComprobantesPagadas
+              faltan={faltan}
+              prefijo="prestamo"
+              comprobantes={v.comprobantes}
+              alCambiar={(lista) => cambiarV({ comprobantes: lista })}
+              archivos={archivos}
+              alElegirArchivo={(id, archivo) => {
+                setArchivos((x) => {
+                  const y = { ...x };
+                  delete y[id];
+                  if (archivo) y[id] = archivo;
+                  return y;
+                });
+                // huella de la imagen: así se nota si suben la misma captura en dos cuotas
+                if (archivo) void sha256(archivo).then((x) => setHuellas((y) => ({ ...y, [id]: x })));
+              }}
+              fechaDe={(n) => (v.fecha_inicio ? fechaCuota(v.fecha_inicio, n - 1, v.frecuencia) : null)}
+              repetidaDe={repetidaDe}
+              cuentas={cuentas}
+              empresaId={empresaId}
+              nombresEmpresa={nombresEmpresa}
+              error={errores.comprobantes}
+            />
+          }
+        />
       </Tarjeta>
+
+      {avance && <Aviso tipo="info">{avance}</Aviso>}
 
       <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
         <Boton variante="secundario" tamano="grande" onClick={() => router.back()}>

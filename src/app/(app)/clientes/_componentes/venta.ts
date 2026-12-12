@@ -110,7 +110,7 @@ export const comprobanteVacio = (hoy: string): ComprobanteVenta => ({
 });
 
 /** Las cuotas pagadas que necesitan su comprobante: todas al crear; al editar, solo las que se agregan. */
-export function cuotasPorComprobar(v: Venta, pagadasAntes: number): number[] {
+export function cuotasPorComprobar(v: Pick<Venta, "pagadas">, pagadasAntes: number): number[] {
   const p = Number(v.pagadas) || 0;
   return p > pagadasAntes ? Array.from({ length: p - pagadasAntes }, (_, i) => pagadasAntes + i + 1) : [];
 }
@@ -119,7 +119,7 @@ export function cuotasPorComprobar(v: Venta, pagadasAntes: number): number[] {
  * Qué falta en los comprobantes (o null si está todo). Cada cuota pagada lleva su propio comprobante,
  * y ninguno puede repetir el N.º de operación ni la captura de otro. `conFoto`: si esa cuota ya tiene su foto.
  */
-export function problemaComprobantes(v: Venta, pagadasAntes: number, conFoto: (id: string) => boolean, fotoRepetida: (id: string) => number | null = () => null): string | null {
+export function problemaComprobantes(v: Pick<Venta, "pagadas" | "comprobantes">, pagadasAntes: number, conFoto: (id: string) => boolean, fotoRepetida: (id: string) => number | null = () => null): string | null {
   const faltan = cuotasPorComprobar(v, pagadasAntes);
   if (!faltan.length) return null;
   const operaciones = new Map<string, number>();

@@ -313,6 +313,8 @@ export interface CrearPrestamoArgs {
   interes_mes?: number | null;
   gps_mes?: number | null;
   observaciones?: string | null;
+  /** cuotas que ya venía pagando antes del sistema (cada una se sube después con su comprobante) */
+  cuotas_pagadas?: number;
 }
 
 /** Datos editables de un contrato (solo el dueño). Al guardar se rehace el cronograma. */

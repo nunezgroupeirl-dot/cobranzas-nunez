@@ -1,4 +1,5 @@
 "use client";
+import type { ReactNode } from "react";
 import { Campo, FRECUENCIAS, OpcionesBoton, diaSemana, fechaLarga, formatoSoles } from "@/components/ui";
 import { fechaCuota } from "@/lib/supabase/reglas";
 import type { Frecuencia } from "@/types/database";
@@ -19,10 +20,12 @@ interface Props {
   v: Prestamo;
   errores: Record<string, string>;
   alCambiar: (cambio: Partial<Prestamo>) => void;
+  /** comprobantes de las cuotas que ya venía pagando (van justo debajo de "Cuotas que ya pagó") */
+  comprobantes?: ReactNode;
 }
 
 /** Monto, interés, plazo y cuotas de un préstamo de dinero. Mismo cálculo que una venta, sin vehículo. */
-export function CamposPrestamo({ v, errores, alCambiar }: Props) {
+export function CamposPrestamo({ v, errores, alCambiar, comprobantes }: Props) {
   const cuota = Number(v.cuota);
   const nro = Number(v.nro_cuotas);
   const plural = FRECUENCIAS.find((f) => f.valor === v.frecuencia)?.plural ?? "";
@@ -187,7 +190,19 @@ export function CamposPrestamo({ v, errores, alCambiar }: Props) {
           className="num"
         />
         <Campo etiqueta="Entregó de inicial (S/)" type="number" inputMode="decimal" min="0" value={v.inicial} onChange={(e) => alCambiar({ inicial: e.target.value })} ayuda="Opcional" className="num" />
+        <Campo
+          etiqueta="Cuotas que ya pagó"
+          type="number"
+          inputMode="numeric"
+          min="0"
+          value={v.pagadas}
+          onChange={(e) => alCambiar({ pagadas: e.target.value })}
+          error={errores.pagadas}
+          ayuda="Si ya venía pagando: abajo se sube el comprobante de esas cuotas (obligatorio)."
+          className="num"
+        />
       </div>
+      {comprobantes}
       {cuota > 0 && nro > 0 && v.fecha_inicio && (
         <p className="rounded-xl bg-marca-suave px-3 py-2 text-sm font-medium">
           {nro} cuotas {plural} de <b className="num">{formatoSoles(cuota)}</b>: del {fechaLarga(v.fecha_inicio)} al {fechaLarga(fechaCuota(v.fecha_inicio, nro - 1, v.frecuencia))}. Total{" "}

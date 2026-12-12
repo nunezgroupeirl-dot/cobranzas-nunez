@@ -1,5 +1,5 @@
 import type { Frecuencia } from "@/types/database";
-import { interesEnPorcentaje } from "../../../clientes/_componentes/venta";
+import { interesEnPorcentaje, type ComprobanteVenta } from "../../../clientes/_componentes/venta";
 
 /** Términos de un préstamo de dinero (todo como texto, tal como se escribe en el formulario). */
 export interface Prestamo {
@@ -15,6 +15,10 @@ export interface Prestamo {
   interes: string;
   /** GPS en soles por mes ("" = sin GPS); normalmente un préstamo no lleva GPS */
   gps: string;
+  /** cuotas que ya venía pagando antes del sistema (igual que en Registrar cliente); "" = ninguna */
+  pagadas: string;
+  /** un comprobante por cada cuota ya pagada (obligatorio si hay cuotas pagadas); la foto va aparte */
+  comprobantes: ComprobanteVenta[];
 }
 
 export const prestamoVacio = (fecha1: string): Prestamo => ({
@@ -28,15 +32,19 @@ export const prestamoVacio = (fecha1: string): Prestamo => ({
   capital: "",
   interes: "",
   gps: "",
+  pagadas: "",
+  comprobantes: [],
 });
 
-/** Errores por campo del préstamo (vacío = todo bien). */
+/** Errores por campo del préstamo (vacío = todo bien). Los comprobantes se revisan aparte (necesitan sus fotos). */
 export function validarPrestamo(v: Prestamo): Record<string, string> {
   const e: Record<string, string> = {};
   const nro = Number(v.nro_cuotas);
   if (!(Number(v.cuota) > 0)) e.cuota = "Escribe la cuota.";
   if (!Number.isInteger(nro) || nro < 1 || nro > 1000) e.nro_cuotas = "Entre 1 y 1000 cuotas.";
   if (!v.fecha_inicio) e.fecha_inicio = "Elige la fecha de la 1.ª cuota.";
+  const pagadas = v.pagadas.trim() ? Number(v.pagadas) : 0;
+  if (!Number.isInteger(pagadas) || pagadas < 0 || (nro > 0 && pagadas > nro)) e.pagadas = "No puede ser más que el número de cuotas.";
   if (!v.usar_capital) return e;
   if (!(Number(v.capital) > 0)) e.capital = "Escribe el capital prestado.";
   if (v.gps.trim() && !(Number(v.gps) >= 0)) e.gps = "Escribe un monto válido.";

@@ -2184,6 +2184,9 @@ revoke all on function public.registrar_auditoria() from public, anon, authentic
 
 -- Crear un préstamo de dinero (sin vehículo). Solo el dueño/administrador. Genera el cronograma igual que una venta:
 -- por días y cuotas, con la misma frecuencia (diario, semanal, quincenal o mensual).
+-- p_cuotas_pagadas: cuotas que ya venía pagando antes del sistema (igual que crear_contrato); cada una se sube
+-- después con su comprobante por registrar_pago_anterior.
+drop function if exists public.crear_prestamo(uuid, uuid, numeric, integer, date, numeric, numeric, numeric, numeric, numeric, numeric, text, text);
 create or replace function public.crear_prestamo(
   p_cliente_id      uuid,
   p_empresa_id      uuid,
@@ -2197,7 +2200,8 @@ create or replace function public.crear_prestamo(
   p_interes_mes     numeric default null,
   p_gps_mes         numeric default null,
   p_frecuencia      text    default 'semanal',
-  p_observaciones   text    default null
+  p_observaciones   text    default null,
+  p_cuotas_pagadas  integer default 0
 )
 returns uuid
 language plpgsql
@@ -2228,15 +2232,18 @@ begin
   if p_fecha_inicio is null then
     raise exception 'Elige la fecha de la primera cuota.';
   end if;
+  if coalesce(p_cuotas_pagadas, 0) < 0 or coalesce(p_cuotas_pagadas, 0) > p_nro_cuotas then
+    raise exception 'Las cuotas ya pagadas no pueden ser más que el número de cuotas.';
+  end if;
 
   insert into public.contratos (
     cliente_id, moto_id, empresa_id, tipo, monto_cuota, nro_cuotas, fecha_inicio,
     precio_total, inicial, observaciones, frecuencia,
-    capital, interes_pct, interes_mes, gps_mes
+    capital, interes_pct, interes_mes, gps_mes, cuotas_pagadas_inicial
   ) values (
     p_cliente_id, null, p_empresa_id, 'prestamo', round(p_monto_cuota, 2), p_nro_cuotas, p_fecha_inicio,
     p_precio_total, p_inicial, nullif(trim(p_observaciones), ''), coalesce(p_frecuencia, 'semanal'),
-    p_capital, p_interes_pct, p_interes_mes, p_gps_mes
+    p_capital, p_interes_pct, p_interes_mes, p_gps_mes, coalesce(p_cuotas_pagadas, 0)
   )
   returning id into v_id;
 
@@ -2245,8 +2252,8 @@ begin
   return v_id;
 end;
 $$;
-revoke all on function public.crear_prestamo(uuid, uuid, numeric, integer, date, numeric, numeric, numeric, numeric, numeric, numeric, text, text) from public, anon;
-grant execute on function public.crear_prestamo(uuid, uuid, numeric, integer, date, numeric, numeric, numeric, numeric, numeric, numeric, text, text) to authenticated;
+revoke all on function public.crear_prestamo(uuid, uuid, numeric, integer, date, numeric, numeric, numeric, numeric, numeric, numeric, text, text, integer) from public, anon;
+grant execute on function public.crear_prestamo(uuid, uuid, numeric, integer, date, numeric, numeric, numeric, numeric, numeric, numeric, text, text, integer) to authenticated;
 
 revoke all on function public.crear_contrato(uuid, uuid, numeric, integer, date, numeric, numeric, integer, date, text, text) from public, anon;
 revoke all on function public.registrar_pago(uuid, numeric, date, public.medio_pago, uuid, text, text, text) from public, anon;

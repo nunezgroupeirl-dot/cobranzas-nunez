@@ -821,6 +821,8 @@ export function crearDatosSimulados(): Datos {
       if (!s.clientes.some((c) => c.id === args.cliente_id)) throw new ErrorDatos("CLIENTE", "El cliente no existe.");
       if (!s.empresas.some((e) => e.id === args.empresa_id)) throw new ErrorDatos("EMPRESA", "Elige la empresa.");
       if (!(args.monto_cuota > 0) || !(args.nro_cuotas > 0)) throw new ErrorDatos("DATOS", "Revisa la cuota y el número de cuotas.");
+      const pagadas = args.cuotas_pagadas ?? 0;
+      if (pagadas < 0 || pagadas > args.nro_cuotas) throw new ErrorDatos("DATOS", "Las cuotas ya pagadas no pueden ser más que el número de cuotas.");
       const contrato: Contrato = {
         id: nuevoId(),
         cliente_id: args.cliente_id,
@@ -837,7 +839,7 @@ export function crearDatosSimulados(): Datos {
         interes_pct: args.interes_pct ?? null,
         interes_mes: args.interes_mes ?? null,
         gps_mes: args.gps_mes ?? null,
-        cuotas_pagadas_inicial: 0,
+        cuotas_pagadas_inicial: pagadas, // igual que una venta: cuotas que ya venía pagando
         observaciones: args.observaciones ?? null,
         estado: "activo",
         cerrado_motivo: null,
