@@ -17,11 +17,14 @@ export function EtiquetaSemaforo({
   semanas = 0,
   frecuencia,
   grande = false,
+  texto,
 }: {
   color: Color;
   semanas?: number;
   frecuencia?: Frecuencia | null;
   grande?: boolean;
+  /** texto a medida (p. ej. "1 semana de atraso + S/ 23.80"); si no, se arma con semanas y frecuencia */
+  texto?: string;
 }) {
   return (
     <span
@@ -30,7 +33,7 @@ export function EtiquetaSemaforo({
       }`}
     >
       <span className={`size-2.5 rounded-full ${PUNTO[color]}`} aria-hidden />
-      {textoSemaforo(color, semanas, frecuencia)}
+      {texto ?? textoSemaforo(color, semanas, frecuencia)}
     </span>
   );
 }

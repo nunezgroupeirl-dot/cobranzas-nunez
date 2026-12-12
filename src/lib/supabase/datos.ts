@@ -25,6 +25,7 @@ import type {
   Moroso,
   Moto,
   Pago,
+  PagoOperacion,
   Perfil,
   RegistrarPagoArgs,
   RegistrarPagoAnteriorArgs,
@@ -158,6 +159,8 @@ export interface Datos {
   editarComprobantePago(args: EditarComprobanteArgs): Promise<void>;
   /** Marca que ya se le envió un recordatorio de WhatsApp a este cliente (para saber a quién ya se contactó). */
   marcarRecordatorio(contratoId: string): Promise<void>;
+  /** Busca pagos por su n.º de operación y devuelve de qué cliente vino cada uno (solo el dueño). */
+  buscarPorOperacion(nro: string): Promise<PagoOperacion[]>;
   // público
   consultaPublica(dni: string): Promise<ConsultaPublica | null>;
   // usuarios

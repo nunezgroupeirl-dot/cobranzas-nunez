@@ -18,7 +18,12 @@ export function useConEmpresa() {
   };
 }
 
-/** Filtra una lista por la empresa elegida en la URL */
-export function filtrarPorEmpresa<T extends { empresa_id: string }>(filas: T[], empresa: string | null): T[] {
-  return empresa ? filas.filter((f) => f.empresa_id === empresa) : filas;
+/** Valor especial del selector: muestra solo los préstamos de dinero (no una empresa). */
+export const EMPRESA_PRESTAMOS = "prestamos";
+
+/** Filtra una lista por la empresa elegida en la URL; con "prestamos" muestra solo los préstamos. */
+export function filtrarPorEmpresa<T extends { empresa_id: string; tipo?: string | null }>(filas: T[], empresa: string | null): T[] {
+  if (!empresa) return filas;
+  if (empresa === EMPRESA_PRESTAMOS) return filas.filter((f) => f.tipo === "prestamo");
+  return filas.filter((f) => f.empresa_id === empresa);
 }

@@ -2,6 +2,7 @@
  * Exportar: copiar lista en formato WhatsApp y generar Excel (.xlsx) sin librerías externas.
  */
 import { numeroWhatsApp } from "@/lib/telefono";
+import { vencidoEnCuotas } from "@/lib/supabase/reglas";
 import type { EstadoCliente, Frecuencia } from "@/types/database";
 
 /* ---------------- WhatsApp ---------------- */
@@ -26,10 +27,21 @@ export function atrasoTexto(frecuencia: Frecuencia | undefined, n: number): stri
   return `${n} ${n === 1 ? sing : plur}`;
 }
 
+/**
+ * Atraso contando cuotas/semanas COMPLETAS + el saldo que falta de la siguiente, sin redondear hacia arriba.
+ * Ej.: "1 semana de atraso + S/ 23.80". Si debe menos de una cuota, solo el saldo ("S/ 23.80").
+ */
+export function atrasoDetalle(m: { deuda: number; cuota: number; frecuencia?: Frecuencia }): string {
+  const { completas, faltante } = vencidoEnCuotas(m.deuda, m.cuota);
+  if (completas <= 0) return faltante > 0 ? soles(faltante) : "";
+  return faltante > 0 ? `${atrasoTexto(m.frecuencia, completas)} + ${soles(faltante)}` : atrasoTexto(m.frecuencia, completas);
+}
+
 /** Recordatorio de WhatsApp redactado según la frecuencia de pago y el tipo (vehículo o préstamo). */
 export function mensajeRecordatorio(m: EstadoCliente): string {
   const nombre = m.cliente.split(" ")[0];
-  const atraso = atrasoTexto(m.frecuencia, m.semanas_atraso);
+  const { completas } = vencidoEnCuotas(m.deuda, m.cuota);
+  const atraso = completas >= 1 ? atrasoTexto(m.frecuencia, completas) : "un saldo pendiente";
   const sobre = (m.tipo ?? "vehiculo") === "prestamo" ? "su préstamo" : `su vehículo${m.placa ? ` ${m.placa}` : ""}`;
   return `Hola ${nombre}, le recordamos que tiene ${atraso} en ${sobre} (${soles(m.deuda)} pendiente). Por favor, acérquese a regularizar su pago. Gracias.`;
 }
@@ -37,11 +49,13 @@ export function mensajeRecordatorio(m: EstadoCliente): string {
 /** Lista de morosos lista para pegar en WhatsApp (usa *negrita* de WhatsApp). */
 export function textoWhatsApp(filas: EstadoCliente[], titulo: string): string {
   const total = filas.reduce((s, f) => s + f.deuda, 0);
-  const lineas = filas.map(
-    (f, i) =>
+  const lineas = filas.map((f, i) => {
+    const { completas } = vencidoEnCuotas(f.deuda, f.cuota);
+    return (
       `${i + 1}. ${EMOJI[f.color]} *${f.placa ?? "sin placa"}* · ${f.cliente}\n` +
-      `   📞 ${[f.celular, f.celular2].filter(Boolean).join(" / ") || "—"} · ${f.semanas_atraso} ${CORTO_ATRASO[f.frecuencia ?? "semanal"]} · debe ${soles(f.deuda)} · últ. pago ${fecha(f.ultimo_pago)}`,
-  );
+      `   📞 ${[f.celular, f.celular2].filter(Boolean).join(" / ") || "—"} · ${completas} ${CORTO_ATRASO[f.frecuencia ?? "semanal"]} · debe ${soles(f.deuda)} · últ. pago ${fecha(f.ultimo_pago)}`
+    );
+  });
   return [`*${titulo}*`, `${filas.length} clientes · Total ${soles(total)}`, "", ...lineas].join("\n");
 }
 

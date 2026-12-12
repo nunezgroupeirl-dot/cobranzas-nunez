@@ -187,6 +187,27 @@ export interface Pago {
   entidad_origen?: string | null;
 }
 
+/** Resultado de buscar un pago por su n.º de operación (solo el dueño): el pago y de qué cliente vino. */
+export interface PagoOperacion {
+  pago_id: string;
+  fecha_pago: string;
+  monto: number;
+  medio: MedioPago;
+  nro_operacion: string | null;
+  entidad_origen: string | null;
+  cuenta: string | null;
+  foto_ruta: string;
+  anulado: boolean;
+  /** nombre de quien registró el pago */
+  registrado_por: string;
+  cliente: string;
+  dni: string | null;
+  empresa: string;
+  /** "vehiculo" o "prestamo" */
+  tipo: string;
+  placa: string | null;
+}
+
 /* ---------- Vistas ---------- */
 
 /** v_estado_cliente: una fila por contrato activo */

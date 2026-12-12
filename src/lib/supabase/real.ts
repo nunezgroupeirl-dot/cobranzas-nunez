@@ -22,6 +22,7 @@ import type {
   EstadoCliente,
   Moto,
   Pago,
+  PagoOperacion,
   Perfil,
   RegistrarPagoResultado,
   ResumenEmpresa,
@@ -574,6 +575,11 @@ export function crearDatosReales(): Datos {
     },
     async marcarRecordatorio(contratoId) {
       lanzar((await sb.rpc("marcar_recordatorio", { p_contrato_id: contratoId })).error);
+    },
+    async buscarPorOperacion(nro) {
+      const r = await sb.rpc("buscar_pago_operacion", { p_nro: nro });
+      lanzar(r.error);
+      return ((r.data ?? []) as PagoOperacion[]).map((p) => ({ ...p, monto: num(p.monto) }));
     },
 
     /* ---------------- consulta pública ---------------- */

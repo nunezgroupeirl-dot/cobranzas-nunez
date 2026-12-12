@@ -130,6 +130,19 @@ export function colorPorSemanas(semanas: number): Color {
   return "rojo";
 }
 
+/**
+ * Lo vencido expresado como cuotas COMPLETAS + el saldo que falta de la siguiente, sin redondear hacia arriba.
+ * Ej.: cuota 373.80 y deuda 397.60 → { completas: 1, faltante: 23.80 } ("1 cuota y S/ 23.80"),
+ * en vez de contar la cuota a medio pagar como una entera ("2 cuotas"). El color del semáforo no cambia.
+ */
+export function vencidoEnCuotas(deuda: number, cuota: number): { completas: number; faltante: number } {
+  const c = aCentimos(cuota);
+  const d = aCentimos(deuda);
+  if (c <= 0 || d <= 0) return { completas: 0, faltante: 0 };
+  const completas = Math.floor(d / c);
+  return { completas, faltante: deCentimos(d - completas * c) };
+}
+
 export function resumenCuotas(cuotas: Pick<Cuota, "estado" | "monto" | "monto_pagado" | "fecha_vencimiento">[]) {
   const vencidas = cuotas.filter((c) => c.estado === "vencida");
   const semanas_atraso = vencidas.length;

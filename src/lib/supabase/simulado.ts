@@ -1091,6 +1091,41 @@ export function crearDatosSimulados(): Datos {
         guardar(s);
       }
     },
+    async buscarPorOperacion(nro) {
+      await pausa();
+      const s = leer();
+      exigirDueno(s);
+      const q = nro.trim().toLowerCase();
+      if (!q) return [];
+      return s.pagos
+        .filter((p) => (p.nro_operacion ?? "").trim().toLowerCase() === q)
+        .sort((a, b) => b.creado_en.localeCompare(a.creado_en))
+        .map((p) => {
+          const ct = s.contratos.find((c) => c.id === p.contrato_id);
+          const cli = ct ? s.clientes.find((c) => c.id === ct.cliente_id) : undefined;
+          const emp = cli ? s.empresas.find((e) => e.id === cli.empresa_id) : undefined;
+          const moto = ct ? s.motos.find((m) => m.id === ct.moto_id) : undefined;
+          const cuenta = s.cuentas.find((c) => c.id === p.cuenta_id);
+          const esP = (ct?.tipo ?? "vehiculo") === "prestamo";
+          return {
+            pago_id: p.id,
+            fecha_pago: p.fecha_pago,
+            monto: p.monto,
+            medio: p.medio,
+            nro_operacion: p.nro_operacion,
+            entidad_origen: p.entidad_origen ?? null,
+            cuenta: cuenta?.nombre ?? null,
+            foto_ruta: p.foto_ruta,
+            anulado: p.anulado,
+            registrado_por: p.registrado_por_nombre,
+            cliente: cli?.nombres ?? "",
+            dni: cli?.dni ?? null,
+            empresa: emp?.nombre ?? "",
+            tipo: esP ? "prestamo" : "vehiculo",
+            placa: esP ? null : moto?.placa ?? null,
+          };
+        });
+    },
 
     async consultaPublica(dni) {
       await pausa();

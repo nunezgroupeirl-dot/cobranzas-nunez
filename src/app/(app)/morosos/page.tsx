@@ -3,9 +3,9 @@ import Link from "next/link";
 import { enlaceRuta } from "@/lib/mapa";
 import { useEffect, useMemo, useState } from "react";
 import { useSesion } from "@/components/layout/Sesion";
-import { filtrarPorEmpresa, useEmpresa } from "@/components/layout/empresa";
-import { Aviso, Boton, clasesBoton, COLOR_HEX, Cargando, EtiquetaSemaforo, Tabla, TituloPagina, formatoFecha, formatoSoles, hoyLima, textoDocumento, textoSemaforo, useCarga, type Columna, Placa, OtrasPlacas } from "@/components/ui";
-import { copiarTexto, descargarExcel, enlaceWhatsApp, mensajeRecordatorio, textoWhatsApp } from "@/lib/exportar";
+import { filtrarPorEmpresa, useEmpresa, EMPRESA_PRESTAMOS } from "@/components/layout/empresa";
+import { Aviso, Boton, clasesBoton, COLOR_HEX, Cargando, EtiquetaSemaforo, Tabla, TituloPagina, formatoFecha, formatoSoles, hoyLima, textoDocumento, useCarga, type Columna, Placa, OtrasPlacas } from "@/components/ui";
+import { atrasoDetalle, copiarTexto, descargarExcel, enlaceWhatsApp, mensajeRecordatorio, textoWhatsApp } from "@/lib/exportar";
 import type { Color, Moroso } from "@/types/database";
 
 export default function PaginaMorosos() {
@@ -43,7 +43,7 @@ export default function PaginaMorosos() {
   const lista = useMemo(() => filtrarPorEmpresa(morosos ?? [], empresa).filter((m) => !color || (color === "inmovilizar" ? m.inmovilizar : m.color === color)), [morosos, empresa, color]);
   const paraInmovilizar = useMemo(() => filtrarPorEmpresa(morosos ?? [], empresa).filter((m) => m.inmovilizar).length, [morosos, empresa]);
   const total = lista.reduce((s, m) => s + m.deuda, 0);
-  const nombreEmpresa = empresa ? empresas.find((e) => e.id === empresa)?.nombre : "Todas las empresas";
+  const nombreEmpresa = empresa === EMPRESA_PRESTAMOS ? "Préstamos" : empresa ? (empresas.find((e) => e.id === empresa)?.nombre ?? "") : "Todas las empresas";
   const titulo = `¿Quién no paga? · ${nombreEmpresa} · ${formatoFecha(hoyLima())}`;
 
   const copiar = async () => {
@@ -56,7 +56,7 @@ export default function PaginaMorosos() {
       {
         nombre: "Morosos",
         columnas: ["Placa", "Otras placas", "Cliente", "Documento", "Celular", "Celular 2", "Empresa", "Atraso", "Color", "Inmovilizar", "Debe desde", "Cuota", "Deuda", "Último pago"],
-        filas: lista.map((m) => [m.placa, m.otras_placas ?? "", m.cliente, m.dni ? textoDocumento(m.dni, m.tipo_doc) : "", m.celular, m.celular2 ?? "", m.empresa, textoSemaforo(m.color, m.semanas_atraso, m.frecuencia), m.color, m.inmovilizar ? "Sí" : "No", formatoFecha(m.vencida_desde), m.cuota, m.deuda, formatoFecha(m.ultimo_pago)]),
+        filas: lista.map((m) => [m.placa, m.otras_placas ?? "", m.cliente, m.dni ? textoDocumento(m.dni, m.tipo_doc) : "", m.celular, m.celular2 ?? "", m.empresa, atrasoDetalle(m), m.color, m.inmovilizar ? "Sí" : "No", formatoFecha(m.vencida_desde), m.cuota, m.deuda, formatoFecha(m.ultimo_pago)]),
       },
     ]);
 
@@ -144,7 +144,7 @@ export default function PaginaMorosos() {
       titulo: "Atraso",
       celda: (m) => (
         <span className="flex flex-col items-start gap-1">
-          <EtiquetaSemaforo color={m.color} semanas={m.semanas_atraso} frecuencia={m.frecuencia} />
+          <EtiquetaSemaforo color={m.color} semanas={m.semanas_atraso} frecuencia={m.frecuencia} texto={atrasoDetalle(m)} />
           {m.inmovilizar && (
             <span className="rounded-lg bg-rojo px-2 py-0.5 text-xs font-bold whitespace-nowrap text-white" title={`Debe desde el ${formatoFecha(m.vencida_desde)}`}>
               🚫 Inmovilizar

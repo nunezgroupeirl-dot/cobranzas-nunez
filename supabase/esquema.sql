@@ -963,6 +963,36 @@ begin
 end;
 $$;
 
+-- Busca pagos por su n.º de operación y devuelve de qué cliente vino cada uno (solo el dueño).
+-- Sirve para rastrear un depósito si llega una denuncia por un yape. Incluye pagos anulados (el número se libera al anular).
+create or replace function public.buscar_pago_operacion(p_nro text)
+returns table (
+  pago_id uuid, fecha_pago date, monto numeric, medio public.medio_pago,
+  nro_operacion text, entidad_origen text, cuenta text, foto_ruta text,
+  anulado boolean, registrado_por text, cliente text, dni text,
+  empresa text, tipo text, placa text
+)
+language sql
+security definer
+set search_path = ''
+as $$
+  select p.id, p.fecha_pago, p.monto, p.medio, p.nro_operacion, p.entidad_origen,
+         cu.nombre, p.foto_ruta, p.anulado, pf.nombre,
+         cl.nombres, cl.dni, e.nombre, ct.tipo::text,
+         case when ct.tipo = 'prestamo' then null else m.placa end
+  from public.pagos p
+  join public.contratos ct on ct.id = p.contrato_id
+  join public.clientes cl on cl.id = ct.cliente_id
+  join public.empresas e on e.id = cl.empresa_id
+  left join public.motos m on m.id = ct.moto_id
+  left join public.cuentas cu on cu.id = p.cuenta_id
+  left join public.perfiles pf on pf.id = p.registrado_por
+  where public.es_dueno()
+    and p.nro_operacion is not null
+    and lower(btrim(p.nro_operacion)) = lower(btrim(p_nro))
+  order by p.creado_en desc;
+$$;
+
 -- Corrige el monto y la fecha de un pago registrado con error (solo el dueño). Reaplica los pagos y recalcula las cuotas.
 create or replace function public.editar_pago(p_pago_id uuid, p_monto numeric, p_fecha date)
 returns void
@@ -2227,6 +2257,8 @@ revoke all on function public.editar_pago(uuid, numeric, date) from public, anon
 grant execute on function public.editar_pago(uuid, numeric, date) to authenticated;
 revoke all on function public.marcar_recordatorio(uuid) from public, anon;
 grant execute on function public.marcar_recordatorio(uuid) to authenticated;
+revoke all on function public.buscar_pago_operacion(text) from public, anon;
+grant execute on function public.buscar_pago_operacion(text) to authenticated;
 revoke all on function public.cerrar_contrato(uuid, text) from public, anon;
 revoke all on function public.actualizar_usuario(uuid, public.rol_usuario, boolean) from public, anon;
 revoke all on function public.importar_cliente(jsonb) from public, anon;

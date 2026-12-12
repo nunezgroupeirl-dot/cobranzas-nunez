@@ -2,7 +2,7 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import { useSesion } from "@/components/layout/Sesion";
-import { useConEmpresa, useEmpresa } from "@/components/layout/empresa";
+import { useConEmpresa, useEmpresa, EMPRESA_PRESTAMOS } from "@/components/layout/empresa";
 import { Aviso, BotonEnlace, COLOR_HEX, Cargando, EtiquetaSemaforo, Tabla, TituloPagina, formatoFecha, formatoSoles, textoDocumento, useCarga, type Columna, Placa, IconoVehiculo, OtrasPlacas } from "@/components/ui";
 import type { Color, EstadoCliente, Moto } from "@/types/database";
 import { alfabetico } from "@/lib/texto";
@@ -189,7 +189,10 @@ export default function PaginaClientes() {
 
   const visibles = useMemo(() => {
     const q = normalizar(texto);
-    const deEmpresa = (f: Fila) => !empresa || (f.empresas ?? [f.empresa_id]).includes(empresa);
+    const deEmpresa = (f: Fila) =>
+      empresa === EMPRESA_PRESTAMOS
+        ? (f.vehiculos ? f.vehiculos.some((v) => (v.tipo ?? "vehiculo") === "prestamo") : (f.tipo ?? "vehiculo") === "prestamo")
+        : !empresa || (f.empresas ?? [f.empresa_id]).includes(empresa);
     // "Al día" = todos sus vehículos al día; "Con atraso" = alguno debe (igual que en las tarjetas por empresa)
     const deColor = (f: Fila) => {
       if (!color) return true;
@@ -373,7 +376,7 @@ export default function PaginaClientes() {
             Mostrando{" "}
             <b>
               {[
-                empresa ? (empresas.find((e) => e.id === empresa)?.nombre ?? "una empresa") : "todas las empresas",
+                empresa === EMPRESA_PRESTAMOS ? "Préstamos" : empresa ? (empresas.find((e) => e.id === empresa)?.nombre ?? "una empresa") : "todas las empresas",
                 color === "verde" ? "al día" : color === "atraso" ? "con atraso" : color === "amarillo" ? "1–3 semanas" : color === "rojo" ? "4+ semanas" : "",
                 texto ? `«${texto}»` : "",
               ]

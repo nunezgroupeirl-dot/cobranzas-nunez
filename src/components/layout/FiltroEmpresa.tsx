@@ -1,6 +1,7 @@
 "use client";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useSesion } from "./Sesion";
+import { EMPRESA_PRESTAMOS } from "./empresa";
 
 export function FiltroEmpresa({ compacto = false }: { compacto?: boolean }) {
   const { empresas } = useSesion();
@@ -32,6 +33,7 @@ export function FiltroEmpresa({ compacto = false }: { compacto?: boolean }) {
             {e.nombre}
           </option>
         ))}
+        <option value={EMPRESA_PRESTAMOS}>Préstamos</option>
       </select>
     </label>
   );

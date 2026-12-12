@@ -10,6 +10,7 @@ import { DetalleSemana } from "./_componentes/DetalleSemana";
 import { EspacioFotos } from "./_componentes/EspacioFotos";
 import { GraficoSemanas, type Semana } from "./_componentes/GraficoSemanas";
 import { Ingresos } from "./_componentes/Ingresos";
+import { BuscarOperacion } from "./_componentes/BuscarOperacion";
 
 const SEMANAS = 8;
 /** Con R2 configurado las fotos no ocupan Supabase: el medidor no hace falta. */
@@ -92,6 +93,9 @@ function Panel() {
 
       {/* Lo cobrado por días (lo principal), semanas, meses y años, y por qué medio */}
       <Ingresos empresa={empresa} />
+
+      {/* Rastrear un pago por su n.º de operación (de qué cliente vino) */}
+      <BuscarOperacion />
 
       {/* Lo registrado: clientes, vehículos y todo lo que falta cobrar */}
       <section className="mt-4 grid overflow-hidden rounded-2xl border border-borde bg-superficie sm:grid-cols-3" aria-label="Registrados">

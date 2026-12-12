@@ -4,7 +4,7 @@ import { Marca } from "@/components/layout/Marca";
 import { Aviso, Boton, EtiquetaSemaforo, Placa, diaSemana, fechaLarga, formatoFecha, formatoSoles, hoyLima, mensajeDeError } from "@/components/ui";
 import { Bloque } from "@/components/ui/Esqueleto";
 import { getDatos } from "@/lib/supabase/datos";
-import { colorPorSemanas } from "@/lib/supabase/reglas";
+import { colorPorSemanas, vencidoEnCuotas } from "@/lib/supabase/reglas";
 import { mesesDelPlazo } from "@/app/(app)/clientes/_componentes/venta";
 import type { ConsultaPublica, ContratoPublico } from "@/types/database";
 
@@ -50,6 +50,13 @@ const UNIDAD: Record<ContratoPublico["frecuencia"], [string, string]> = {
   quincenal: ["quincena", "quincenas"],
   mensual: ["mes", "meses"],
 };
+
+/** Lo vencido como cuotas completas + el saldo que falta, sin redondear hacia arriba: "1 cuota y S/ 23.80". */
+function textoVencido(completas: number, faltante: number): string {
+  if (completas >= 1 && faltante > 0) return `${completas} ${completas === 1 ? "cuota" : "cuotas"} y ${formatoSoles(faltante)} vencidos`;
+  if (completas >= 1) return `${completas} ${completas === 1 ? "cuota vencida" : "cuotas vencidas"}`;
+  return `${formatoSoles(faltante)} (parte de una cuota)`;
+}
 
 /** "S/ 379.40 × 52 semanas · 12 meses": cuánto paga, cuántas veces y en cuánto tiempo. */
 function PlanDePago({ c }: { c: ContratoPublico }) {
@@ -114,6 +121,9 @@ function queTiene(contratos: ContratoPublico[]): string {
 function TarjetaContrato({ c }: { c: ContratoPublico }) {
   const alDia = c.deuda === 0;
   const avance = c.total > 0 ? Math.min(100, Math.round((c.pagado / c.total) * 100)) : 0;
+  const { completas, faltante } = vencidoEnCuotas(c.deuda, c.cuota);
+  const [uni1, uni2] = UNIDAD[c.frecuencia] ?? UNIDAD.semanal;
+  const atrasoBadge = completas >= 1 ? `${completas} ${completas === 1 ? uni1 : uni2} de atraso` : "Atrasado";
   return (
     <section className="overflow-hidden rounded-2xl border border-borde bg-superficie">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-borde px-5 py-4">
@@ -126,7 +136,7 @@ function TarjetaContrato({ c }: { c: ContratoPublico }) {
             {c.tipo_vehiculo && c.tipo_vehiculo.toLowerCase() !== "otro" && <span className="text-lg font-semibold text-tenue">{c.tipo_vehiculo}</span>}
           </span>
         )}
-        <EtiquetaSemaforo color={colorPorSemanas(c.semanas_atraso)} semanas={c.semanas_atraso} frecuencia={c.frecuencia} grande />
+        <EtiquetaSemaforo color={colorPorSemanas(c.semanas_atraso)} semanas={c.semanas_atraso} frecuencia={c.frecuencia} grande texto={alDia ? undefined : atrasoBadge} />
       </div>
       <PlanDePago c={c} />
 
@@ -134,7 +144,7 @@ function TarjetaContrato({ c }: { c: ContratoPublico }) {
         <div>
           <p className="text-sm font-semibold text-tenue">{alDia ? "Estás al día" : "Debes hoy"}</p>
           <p className={`num font-display text-5xl leading-tight font-bold ${alDia ? "text-verde" : "text-rojo"}`}>{formatoSoles(c.deuda)}</p>
-          {!alDia && <p className="mt-1 text-tenue">{c.semanas_atraso === 1 ? "1 cuota vencida" : `${c.semanas_atraso} cuotas vencidas`}</p>}
+          {!alDia && <p className="mt-1 text-tenue">{textoVencido(completas, faltante)}</p>}
         </div>
         <div className="rounded-xl bg-fondo p-4">
           <p className="text-sm font-semibold text-tenue">Tu próximo pago</p>
