@@ -8,6 +8,7 @@
 import { normalizarPlaca } from "@/lib/placa";
 import { nombreCuenta } from "@/lib/cuentas";
 import { tramitesVencidos } from "@/lib/tramite";
+import { DUENO_REPRESENTANTE } from "@/lib/negocio";
 import type {
   Bucket,
   Cliente,
@@ -524,6 +525,17 @@ export function crearDatosSimulados(): Datos {
         if (!c) throw new ErrorDatos("NO_EXISTE", "El contrato no existe.");
         if (c.estado !== "activo" || !c.moto_id) throw new ErrorDatos("NO_PERMITIDO", "Este contrato no se puede llenar.");
         if (c.documento) throw new ErrorDatos("NO_PERMITIDO", "Este contrato ya está llenado y no se puede cambiar. Si hay un error, lo corrige el señor Andrés.");
+        // el arrendador lo pone el sistema: firma el representante registrado (por defecto, el señor Andrés)
+        const e = s.empresas.find((x) => x.id === c.empresa_id);
+        c.documento = {
+          ...documento,
+          empresa: (e?.nombre ?? "").toUpperCase(),
+          ruc: (e?.ruc ?? "").trim(),
+          representante: e?.representante?.trim() || DUENO_REPRESENTANTE.nombre,
+          representante_dni: e?.representante_dni?.trim() || DUENO_REPRESENTANTE.dni,
+        };
+        guardar(s);
+        return;
       }
       if (!c) throw new ErrorDatos("NO_EXISTE", "El contrato no existe.");
       c.documento = documento;

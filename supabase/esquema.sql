@@ -1361,6 +1361,7 @@ set search_path = ''
 as $$
 declare
   v_contrato public.contratos;
+  v_empresa public.empresas;
 begin
   if p_documento is null or jsonb_typeof(p_documento) <> 'object' or length(p_documento::text) > 20000 then
     raise exception 'Datos del contrato no válidos.';
@@ -1385,6 +1386,15 @@ begin
   if v_contrato.documento is not null then
     raise exception 'Este contrato ya está llenado y no se puede cambiar. Si hay un error, lo corrige el señor Andrés.';
   end if;
+  -- El arrendador (empresa, RUC y quien firma) lo pone el sistema, no el cajero:
+  -- firma el representante registrado de la empresa (por defecto, el señor Andrés).
+  select * into v_empresa from public.empresas where id = v_contrato.empresa_id;
+  p_documento := p_documento || jsonb_build_object(
+    'empresa', upper(coalesce(v_empresa.nombre, '')),
+    'ruc', coalesce(trim(v_empresa.ruc), ''),
+    'representante', coalesce(nullif(trim(v_empresa.representante), ''), 'ANDRES ALEXANDER NUÑEZ TORRES'),
+    'representante_dni', coalesce(nullif(trim(v_empresa.representante_dni), ''), '48140469')
+  );
   update public.contratos set documento = p_documento where id = p_contrato_id;
 end;
 $$;

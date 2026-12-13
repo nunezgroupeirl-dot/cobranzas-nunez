@@ -47,6 +47,19 @@ export function FormularioContrato({ contrato, cliente, moto, empresa, iniciales
   const [ocupado, setOcupado] = useState<"" | "guardar" | "pdf">("");
   const [aviso, setAviso] = useState<{ tipo: "exito" | "error"; texto: string } | null>(null);
   const previa = useDeferredValue(f);
+  // El cajero no cambia al arrendador: empresa, RUC y quien firma (el representante registrado,
+  // por defecto el señor Andrés) los pone el sistema. La base de datos también lo asegura.
+  const pasos = soloUnaVez
+    ? PASOS.map((p, i) =>
+        i === 0
+          ? {
+              ...p,
+              guia: "Lo pone el sistema según la empresa: firma su representante (por defecto, el señor Andrés). No se cambia aquí.",
+              campos: p.campos.map((c) => ({ ...c, fijo: true, guia: undefined })),
+            }
+          : p,
+      )
+    : PASOS;
   const problemas = (Object.keys(f) as (keyof CamposContrato)[]).filter((k) => problemaCampo(f, k));
   const completo = problemas.length === 0;
   const poner = (k: keyof CamposContrato, v: string) => setF((x) => ({ ...x, [k]: v }));
@@ -148,9 +161,9 @@ export function FormularioContrato({ contrato, cliente, moto, empresa, iniciales
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
       <div className="flex flex-col gap-4">
         <Avance nombres={PASOS.map((p) => p.corto)} listos={PASOS.map((_, i) => pasoListo(i, f))} actual={paso} alIr={ir} />
-        {paso < PASOS.length ? (
+        {paso < pasos.length ? (
           <PasoContrato
-            paso={PASOS[paso]}
+            paso={pasos[paso]}
             valores={f as unknown as Record<keyof CamposContrato, string>}
             etiqueta={etiquetaCampo}
             problema={problema}
@@ -160,7 +173,7 @@ export function FormularioContrato({ contrato, cliente, moto, empresa, iniciales
           />
         ) : (
           <Revision
-            pasos={PASOS}
+            pasos={pasos}
             valores={f as unknown as Record<keyof CamposContrato, string>}
             etiqueta={etiquetaCampo}
             problema={problema}
