@@ -279,17 +279,17 @@ function CamposCronograma({ v, errores, alCambiar, comprobantes }: Pick<Props, "
               error={errores.interes}
               ayuda={
                 tramo === "alto"
-                  ? `Más de ${formatoSoles(CAPITAL_TOPE)}: 50 % al año (a 12 meses se calcula por día). Se puede cambiar.`
+                  ? `Desde ${formatoSoles(CAPITAL_TOPE)}: 50 % al año (a 12 meses se calcula por día). Se puede cambiar.`
                   : tramo === "bajo"
                     ? `Menos de ${formatoSoles(CAPITAL_MINIMO)}: 20 % del capital por mes. Se puede cambiar.`
-                    : `De ${formatoSoles(CAPITAL_MINIMO)} a ${formatoSoles(CAPITAL_TOPE)}: S/ 500 por mes (+ S/ 3 de GPS = 503). Se puede cambiar.`
+                    : `De ${formatoSoles(CAPITAL_MINIMO)} a menos de ${formatoSoles(CAPITAL_TOPE)}: S/ 500 por mes (+ S/ 3 de GPS = 503; a 12 meses se calcula por día, sin GPS aparte). Se puede cambiar.`
               }
               className="num"
             />
             {v.frecuencia === "diario" || calculo?.porDia ? (
               <p className="self-center text-sm text-tenue">
                 {v.frecuencia === "quincenal" || v.frecuencia === "mensual"
-                  ? `Fórmula anual: lo del día × ${v.frecuencia === "quincenal" ? 15 : 30} días por cuota, y la cuota sube al siguiente 0.10. Sin GPS aparte.`
+                  ? `Fórmula anual: lo del día (sube al siguiente 0.10) × ${v.frecuencia === "quincenal" ? 15 : 30} días por cuota. Sin GPS aparte.`
                   : "El GPS va en los días de más: la cuota sale de 30 días por mes y se cobran 364 días al año."}
               </p>
             ) : (
@@ -331,18 +331,13 @@ function CamposCronograma({ v, errores, alCambiar, comprobantes }: Pick<Props, "
                   {calculo.porDia ? (
                     <>
                       <span>
-                        Capital + {v.interes} %: <b className="num">{formatoSoles(calculo.calculado)}</b> ÷ 12 ÷ 30 ={" "}
-                        <b className="num">{formatoSoles(calculo.diaria)} al día</b>
+                        Capital + interés del año: <b className="num">{formatoSoles(calculo.calculado)}</b> ÷ 12 ÷ 30 ={" "}
+                        <b className="num">{formatoSoles(calculo.diaExacto)}</b>
+                        {calculo.diaria !== calculo.diaExacto && <> → sube a</>} <b className="num">{formatoSoles(calculo.diaria)} al día</b>
                       </span>
                       {calculo.diasCuota > 1 && (
                         <span>
-                          × {calculo.diasCuota} días = <b className="num">{formatoSoles(calculo.sinRedondear)}</b>
-                          {calculo.cuota !== calculo.sinRedondear && (
-                            <>
-                              {" "}
-                              → sube a <b className="num">{formatoSoles(calculo.cuota)}</b>
-                            </>
-                          )}
+                          × {calculo.diasCuota} días = <b className="num">{formatoSoles(calculo.cuota)}</b>
                         </span>
                       )}
                     </>

@@ -138,8 +138,8 @@ export interface Contrato {
   precio_total: number | null; // precio de la moto
   inicial: number | null; // cuota inicial entregada
   capital?: number | null; // capital prestado (solo administradores)
-  interes_pct?: number | null; // capital desde S/ 12 001: % de interés al año, proporcional al plazo (solo administradores)
-  interes_mes?: number | null; // capital hasta S/ 12 000: interés en soles por mes (solo administradores)
+  interes_pct?: number | null; // capital desde S/ 12 000: % de interés al año, proporcional al plazo (solo administradores)
+  interes_mes?: number | null; // capital por debajo de S/ 12 000: interés en soles por mes (solo administradores)
   gps_mes?: number | null; // GPS en soles por mes, sumado al precio total (solo administradores)
   fecha_entrega?: string | null; // fecha en que se entrega el vehículo
   descuento?: number; // cancelación anticipada: interés no usado que se descontó

@@ -127,7 +127,7 @@ export interface Datos {
   editarContrato(id: string, c: EditarContratoArgs): Promise<void>;
   /** Convierte un contrato de vehículo a préstamo (si se registró por error como vehículo): archiva la moto y conserva cuotas y pagos. */
   convertirAPrestamo(id: string): Promise<void>;
-  /** Capital, interés (% anual desde S/ 12 001 o soles por mes hasta S/ 12 000), GPS por mes y fecha de entrega. Solo administradores. */
+  /** Capital, interés (% anual desde S/ 12 000 o soles por mes por debajo de S/ 12 000), GPS por mes y fecha de entrega. Solo administradores. */
   guardarCapital(id: string, c: CapitalContrato): Promise<void>;
   contratos(): Promise<Contrato[]>;
   /** Archivar (ya no está en la empresa) o restaurar un cliente o un vehículo. Solo sin contrato activo. */

@@ -151,7 +151,7 @@ function FormPrestamo() {
               ubicacion: nuevo.ubicacion.trim() || null,
             }));
       const usa = v.usar_capital && v.capital.trim() !== "";
-      const enPct = usa && Number(v.capital) !== 0 ? Number(v.capital) > 12000 || Number(v.capital) < 2500 : false;
+      const enPct = usa && Number(v.capital) !== 0 ? Number(v.capital) >= 12000 || Number(v.capital) < 2500 : false;
       const contratoId = (h.contratoId ??= await datos.crearPrestamo({
         cliente_id: cli.id,
         empresa_id: empresaId,
