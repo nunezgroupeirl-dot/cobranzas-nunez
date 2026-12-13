@@ -266,6 +266,9 @@ const centimos = (x: number) => Math.round(x * 100) / 100;
 /** La cuota con capital e interés sube siempre al siguiente décimo de sol (0.10). */
 export const PASO_CUOTA = 0.1;
 
+/** Días que cubre cada cuota en la fórmula anual (por día × días). */
+export const DIAS_CUOTA: Record<Frecuencia, number> = { diario: 1, semanal: 7, quincenal: 15, mensual: 30 };
+
 /** Redondeo a favor de la empresa: hacia arriba al siguiente múltiplo (0.10 o 0.50). */
 export function redondearArriba(x: number, paso: number): number {
   const centavos = Math.round(x * 100);
@@ -275,8 +278,8 @@ export function redondearArriba(x: number, paso: number): number {
 
 /**
  * Precio total y cuota a partir del capital, el plazo y el tramo (las hojas del administrador):
- *  - más de S/ 12 000 a 12 meses → por día: (capital + 50 %) ÷ 12 ÷ 30, al céntimo → × 7 la semana, × 52 semanas
- *    (13 000 → 54.17 al día → 379.19 a la semana). El GPS lo cubren los días de más (364 en vez de 360).
+ *  - más de S/ 12 000 a 12 meses (cualquier frecuencia) → por día: (capital + 50 %) ÷ 12 ÷ 30 exacto × los días de la cuota
+ *    (1, 7, 15 o 30) y sube al siguiente 0.10 (13 500 → 56.25 al día → 393.80 a la semana). Sin GPS aparte.
  *  - los demás → interés del mes × meses + capital + GPS S/ 3 × meses, ÷ cuotas, y la cuota sube al siguiente 0.10.
  *  - cobro diario → total ÷ (meses × 30), al céntimo; se cobran los días de las semanas del plazo (12 meses = 364).
  * El precio total es lo que de verdad se cobra: cuota × n.º de cuotas.
@@ -289,15 +292,36 @@ export function calcularConInteres(v: Pick<Venta, "capital" | "interes" | "nro_c
   const meses = mesesDelPlazo(n, v.frecuencia);
   const tramo = tramoDe(v.capital);
   const porcentaje = tramo !== "medio";
-  const porDia = tramo === "alto" && meses === 12 && (v.frecuencia === "semanal" || v.frecuencia === "diario");
+  // Fórmula anual del señor Andrés (más de S/ 12 000 a 12 meses), para TODAS las frecuencias y sin GPS aparte:
+  // (capital + interés) ÷ 12 ÷ 30 = lo del día (exacto) × los días de cada cuota (1, 7, 15 o 30),
+  // y recién ahí la cuota sube al siguiente 0.10. Ej.: 13 500 + 50 % = 20 250 ÷ 12 ÷ 30 = 56.25 al día
+  // → diario 56.30 · semanal 56.25 × 7 = 393.75 → 393.80 · quincenal × 15 = 843.75 → 843.80 · mensual × 30 = 1 687.50.
+  const porDia = tramo === "alto" && meses === 12;
 
   if (porDia) {
-    const diaria = centimos((c * (1 + i / 100)) / 12 / 30);
+    const diaExacto = (c * (1 + i / 100)) / 12 / 30;
+    const diasCuota = DIAS_CUOTA[v.frecuencia];
+    const sinRedondear = centimos(diaExacto * diasCuota);
     // la cuota siempre sube al siguiente 0.10 (a favor de la empresa)
-    const cuota = redondearArriba(v.frecuencia === "diario" ? diaria : diaria * 7, PASO_CUOTA);
+    const cuota = redondearArriba(sinRedondear, PASO_CUOTA);
     const total = centimos(cuota * n);
     const interesSoles = centimos((c * i) / 100);
-    return { tramo, porcentaje, porDia, meses, interesMes: centimos(interesSoles / 12), interesSoles, gpsSoles: 0, calculado: centimos(c + interesSoles), total, cuota, diaria, diasGps: 0 };
+    return {
+      tramo,
+      porcentaje,
+      porDia,
+      meses,
+      interesMes: centimos(interesSoles / 12),
+      interesSoles,
+      gpsSoles: 0,
+      calculado: centimos(c + interesSoles),
+      total,
+      cuota,
+      diaria: centimos(diaExacto),
+      diasCuota,
+      sinRedondear,
+      diasGps: 0,
+    };
   }
 
   const interesMes = centimos(tramo === "alto" ? (c * i) / 100 / 12 : tramo === "bajo" ? (c * i) / 100 : i);
@@ -308,13 +332,28 @@ export function calcularConInteres(v: Pick<Venta, "capital" | "interes" | "nro_c
     // la cuota siempre sube al siguiente 0.10 (a favor de la empresa)
     const cuota = redondearArriba(base / Math.max(1, Math.round(meses * 30)), PASO_CUOTA);
     const total = centimos(cuota * n);
-    return { tramo, porcentaje, porDia, meses, interesMes, interesSoles, gpsSoles: centimos(total - base), calculado: centimos(base), total, cuota, diaria: cuota, diasGps: Math.max(0, n - Math.round(meses * 30)) };
+    return {
+      tramo,
+      porcentaje,
+      porDia,
+      meses,
+      interesMes,
+      interesSoles,
+      gpsSoles: centimos(total - base),
+      calculado: centimos(base),
+      total,
+      cuota,
+      diaria: cuota,
+      diasCuota: 1,
+      sinRedondear: cuota,
+      diasGps: Math.max(0, n - Math.round(meses * 30)),
+    };
   }
   const gpsSoles = centimos((Number(v.gps) || 0) * meses);
   const calculado = centimos(c + interesSoles + gpsSoles);
   // la cuota siempre sube al siguiente 0.10 (a favor de la empresa); el precio total se rehace con esa cuota
   const cuota = redondearArriba(calculado / n, PASO_CUOTA);
-  return { tramo, porcentaje, porDia, meses, interesMes, interesSoles, gpsSoles, calculado, total: centimos(cuota * n), cuota, diaria: 0, diasGps: 0 };
+  return { tramo, porcentaje, porDia, meses, interesMes, interesSoles, gpsSoles, calculado, total: centimos(cuota * n), cuota, diaria: 0, diasCuota: 0, sinRedondear: cuota, diasGps: 0 };
 }
 
 /** Si cambió el capital o el interés, se guarda aparte (lo hace solo un administrador). */

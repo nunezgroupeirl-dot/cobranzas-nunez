@@ -288,7 +288,9 @@ function CamposCronograma({ v, errores, alCambiar, comprobantes }: Pick<Props, "
             />
             {v.frecuencia === "diario" || calculo?.porDia ? (
               <p className="self-center text-sm text-tenue">
-                El GPS va en los días de más: la cuota sale de 30 días por mes y se cobran 364 días al año.
+                {v.frecuencia === "quincenal" || v.frecuencia === "mensual"
+                  ? `Fórmula anual: lo del día × ${v.frecuencia === "quincenal" ? 15 : 30} días por cuota, y la cuota sube al siguiente 0.10. Sin GPS aparte.`
+                  : "El GPS va en los días de más: la cuota sale de 30 días por mes y se cobran 364 días al año."}
               </p>
             ) : (
             <div className="flex flex-col gap-2">
@@ -327,10 +329,23 @@ function CamposCronograma({ v, errores, alCambiar, comprobantes }: Pick<Props, "
                     Capital: <b className="num">{formatoSoles(Number(v.capital))}</b>
                   </span>
                   {calculo.porDia ? (
-                    <span>
-                      Capital + {v.interes} %: <b className="num">{formatoSoles(calculo.calculado)}</b> ÷ 12 ÷ 30 ={" "}
-                      <b className="num">{formatoSoles(calculo.diaria)} al día</b>
-                    </span>
+                    <>
+                      <span>
+                        Capital + {v.interes} %: <b className="num">{formatoSoles(calculo.calculado)}</b> ÷ 12 ÷ 30 ={" "}
+                        <b className="num">{formatoSoles(calculo.diaria)} al día</b>
+                      </span>
+                      {calculo.diasCuota > 1 && (
+                        <span>
+                          × {calculo.diasCuota} días = <b className="num">{formatoSoles(calculo.sinRedondear)}</b>
+                          {calculo.cuota !== calculo.sinRedondear && (
+                            <>
+                              {" "}
+                              → sube a <b className="num">{formatoSoles(calculo.cuota)}</b>
+                            </>
+                          )}
+                        </span>
+                      )}
+                    </>
                   ) : (
                     <>
                       <span>
