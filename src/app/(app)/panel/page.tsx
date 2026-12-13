@@ -8,7 +8,7 @@ import type { ResumenEmpresa } from "@/types/database";
 import { BarraColores } from "./_componentes/BarraColores";
 import { DetalleSemana } from "./_componentes/DetalleSemana";
 import { EspacioFotos } from "./_componentes/EspacioFotos";
-import { GraficoSemanas, type Semana } from "./_componentes/GraficoSemanas";
+import { Crecimiento, GraficoSemanas, type Semana } from "./_componentes/GraficoSemanas";
 import { Ingresos } from "./_componentes/Ingresos";
 import { BuscarOperacion } from "./_componentes/BuscarOperacion";
 
@@ -35,9 +35,11 @@ function Panel() {
     // una barra por semana (suma de las empresas visibles)
     const porSemana = new Map<string, Semana>();
     for (const f of filas) {
-      const s = porSemana.get(f.semana) ?? { semana: f.semana, cobrado: 0, esperado: 0 };
+      const s = porSemana.get(f.semana) ?? { semana: f.semana, cobrado: 0, esperado: 0, contratos: 0, nuevos: 0 };
       s.cobrado += f.cobrado;
       s.esperado += f.esperado;
+      s.contratos += f.contratos;
+      s.nuevos += f.nuevos;
       porSemana.set(f.semana, s);
     }
     const suma = (k: keyof ResumenEmpresa) => lista.reduce((t, f) => t + Number(f[k]), 0);
@@ -97,38 +99,68 @@ function Panel() {
       {/* Rastrear un pago por su n.º de operación (de qué cliente vino) */}
       <BuscarOperacion />
 
-      {/* Lo registrado: clientes, vehículos y todo lo que falta cobrar */}
+      {/* Lo registrado: clientes, vehículos y todo lo que falta cobrar, cada uno con lo que significa */}
       <section className="mt-4 grid overflow-hidden rounded-2xl border border-borde bg-superficie sm:grid-cols-3" aria-label="Registrados">
         <div className="p-4 sm:p-5">
           <p className="text-sm font-semibold text-tenue">Clientes registrados</p>
           <p className="num font-display text-3xl font-bold">{vista.clientes.toLocaleString("es-PE")}</p>
+          <p className="mt-1 text-xs text-tenue">Personas en el sistema (sin contar las archivadas). Cada persona cuenta una sola vez, aunque tenga varios vehículos.</p>
         </div>
         <div className="border-t border-borde p-4 sm:border-t-0 sm:border-l sm:p-5">
           <p className="text-sm font-semibold text-tenue">Vehículos registrados</p>
           <p className="num font-display text-3xl font-bold">{vista.vehiculos.toLocaleString("es-PE")}</p>
+          <p className="mt-1 text-xs text-tenue">
+            Vehículos en el sistema (sin contar los archivados).
+            {vista.vehiculos > vista.clientes && " Son más que los clientes porque algunos clientes tienen más de un vehículo."}
+          </p>
         </div>
         <div className="border-t border-borde p-4 sm:border-t-0 sm:border-l sm:p-5">
-          <p className="text-sm font-semibold text-tenue">Deuda total por cobrar</p>
+          <p className="text-sm font-semibold text-tenue">Total que falta cobrar</p>
           <p className="num font-display text-3xl font-bold text-marca">{formatoSoles(vista.porCobrar)}</p>
-          <p className="mt-1 text-xs text-tenue">Lo que falta pagar de los contratos activos (vencido + por vencer).</p>
+          <p className="mt-1 text-xs text-tenue">Todo lo que falta pagar hasta la última cuota de los contratos activos. No es todo deuda atrasada:</p>
+          <dl className="num mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-sm">
+            <dt className="text-tenue">Ya vencido</dt>
+            <dd className="text-right font-semibold text-rojo">{formatoSoles(vista.deuda)}</dd>
+            <dt className="text-tenue">Aún no vence</dt>
+            <dd className="text-right font-semibold">{formatoSoles(Math.max(0, vista.porCobrar - vista.deuda))}</dd>
+          </dl>
         </div>
       </section>
 
-      <Tarjeta className="mt-4" titulo={`Cobrado contra esperado · últimas ${SEMANAS} semanas`}>
-        <div className="grid gap-5 lg:grid-cols-[1fr_17rem]">
+      <Tarjeta className="mt-4" titulo={`Cobranza semanal · últimas ${SEMANAS} semanas`}>
+        <p className="mb-4 max-w-3xl text-sm text-tenue">
+          Compara, semana por semana (de lunes a domingo), <b className="text-tinta">lo que tocaba cobrar</b> con <b className="text-tinta">lo que de verdad entró</b>. El
+          porcentaje de arriba es lo que entró entre lo que tocaba. Toca una semana para ver su detalle.
+        </p>
+        <div className="grid gap-5 xl:grid-cols-[1fr_19rem]">
           <div>
             <GraficoSemanas semanas={vista.semanas} elegida={semanaElegida} alElegir={setElegida} />
-            <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-tenue">
-              <span className="inline-flex items-center gap-1.5">
-                <span className="size-3 rounded-sm bg-marca" aria-hidden /> Cobrado
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="size-3 rounded-sm bg-borde" aria-hidden /> Cuotas que vencían
-              </span>
-              <span>Semana de lunes a domingo. El día cambia a medianoche.</span>
-            </p>
+            <ul className="mt-3 flex flex-col gap-1.5 text-xs text-tenue">
+              <li className="flex items-start gap-2">
+                <span className="mt-0.5 size-3 shrink-0 rounded-sm bg-borde" aria-hidden />
+                <span>
+                  <b className="text-tinta">Barra clara · lo que tocaba cobrar:</b> la suma de las cuotas que vencían esa semana.
+                </span>
+              </li>
+              <li className="flex items-start gap-2">
+                <span className="mt-0.5 size-3 shrink-0 rounded-sm bg-marca" aria-hidden />
+                <span>
+                  <b className="text-tinta">Barra dorada · lo que entró:</b> todos los pagos registrados con fecha de esa semana (incluye atrasados y adelantos).
+                </span>
+              </li>
+              <li className="flex items-start gap-2">
+                <span className="w-3 shrink-0 text-center leading-4" aria-hidden>
+                  📄
+                </span>
+                <span>
+                  <b className="text-tinta">Número bajo cada fecha:</b> cuántos contratos tenían una cuota esa semana. <b className="text-tinta">“sin cuotas”:</b> esa semana no
+                  vencía ninguna cuota, así que no hay porcentaje.
+                </span>
+              </li>
+            </ul>
+            <Crecimiento semanas={vista.semanas} />
           </div>
-          <DetalleSemana semana={semanaElegida} filas={vista.filas} empresas={vista.lista} />
+          <DetalleSemana semana={semanaElegida} filas={vista.filas} empresas={vista.lista} enCurso={semanaElegida === vista.semanas.at(-1)?.semana} />
         </div>
       </Tarjeta>
 

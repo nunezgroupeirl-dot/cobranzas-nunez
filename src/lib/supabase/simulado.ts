@@ -554,6 +554,20 @@ export function crearDatosSimulados(): Datos {
       const clave = (semana: string, empresa: string) => `${semana}|${empresa}`;
       const cobrado = new Map<string, number>();
       const esperado = new Map<string, number>();
+      const conCuota = new Map<string, Set<string>>();
+      const nuevos = new Map<string, number>();
+      const primera = new Map<string, string>();
+      for (const c of s.cuotas) {
+        if (!vigentes.has(c.contrato_id)) continue;
+        const f = primera.get(c.contrato_id);
+        if (!f || c.fecha_vencimiento < f) primera.set(c.contrato_id, c.fecha_vencimiento);
+      }
+      for (const [contrato, f] of primera) {
+        const emp = empresaDe.get(contrato);
+        if (!emp || f < desde || f > sumarDias(lunes, 6)) continue;
+        const k = clave(inicioSemana(f), emp);
+        nuevos.set(k, (nuevos.get(k) ?? 0) + 1);
+      }
       for (const p of s.pagos) {
         const emp = empresaDe.get(p.contrato_id);
         if (p.anulado || !emp || p.fecha_pago < desde || p.fecha_pago > hoy) continue;
@@ -565,13 +579,21 @@ export function crearDatosSimulados(): Datos {
         if (!emp || !vigentes.has(c.contrato_id) || c.fecha_vencimiento < desde || c.fecha_vencimiento > sumarDias(lunes, 6)) continue;
         const k = clave(inicioSemana(c.fecha_vencimiento), emp);
         esperado.set(k, (esperado.get(k) ?? 0) + aCentimos(c.monto));
+        conCuota.set(k, (conCuota.get(k) ?? new Set<string>()).add(c.contrato_id));
       }
       const filas: CobranzaSemana[] = [];
       for (let i = 0; i < n; i++) {
         const semana = sumarDias(desde, 7 * i);
         for (const e of s.empresas) {
           const k = clave(semana, e.id);
-          filas.push({ semana, empresa_id: e.id, cobrado: deCentimos(cobrado.get(k) ?? 0), esperado: deCentimos(esperado.get(k) ?? 0) });
+          filas.push({
+            semana,
+            empresa_id: e.id,
+            cobrado: deCentimos(cobrado.get(k) ?? 0),
+            esperado: deCentimos(esperado.get(k) ?? 0),
+            contratos: conCuota.get(k)?.size ?? 0,
+            nuevos: nuevos.get(k) ?? 0,
+          });
         }
       }
       return filas;

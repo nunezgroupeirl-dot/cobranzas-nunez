@@ -270,7 +270,13 @@ export function crearDatosReales(): Datos {
     async cobranzaSemanal(semanas = 8) {
       const r = await sb.rpc("cobranza_semanal", { p_semanas: semanas });
       lanzar(r.error);
-      return ((r.data ?? []) as CobranzaSemana[]).map((f) => ({ ...f, cobrado: num(f.cobrado), esperado: num(f.esperado) }));
+      return ((r.data ?? []) as CobranzaSemana[]).map((f) => ({
+        ...f,
+        cobrado: num(f.cobrado),
+        esperado: num(f.esperado),
+        contratos: num(f.contratos),
+        nuevos: num(f.nuevos),
+      }));
     },
 
     /* ---------------- clientes ---------------- */

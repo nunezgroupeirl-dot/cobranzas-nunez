@@ -280,6 +280,10 @@ export interface CobranzaSemana {
   empresa_id: string;
   cobrado: number;
   esperado: number;
+  /** contratos que tenían una cuota esa semana */
+  contratos: number;
+  /** de esos, cuántos pagaban su primera cuota */
+  nuevos: number;
 }
 
 /* ---------- Funciones ---------- */

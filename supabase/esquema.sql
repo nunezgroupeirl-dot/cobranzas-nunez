@@ -1769,8 +1769,11 @@ order by e.nombre;
 
 -- Cobrado vs esperado por semana (lunes a domingo) y empresa: gráfico del panel.
 -- Solo el dueño recibe filas. Máximo 26 semanas.
+-- contratos: cuántos contratos tenían una cuota esa semana; nuevos: cuántos pagaban su primera cuota
+-- (así el panel explica por qué lo que toca cobrar sube cada semana).
+drop function if exists public.cobranza_semanal(integer);
 create or replace function public.cobranza_semanal(p_semanas integer default 8)
-returns table (semana date, empresa_id uuid, cobrado numeric, esperado numeric)
+returns table (semana date, empresa_id uuid, cobrado numeric, esperado numeric, contratos integer, nuevos integer)
 language sql
 stable
 set search_path = ''
@@ -1793,21 +1796,40 @@ as $$
     group by 1, 2
   ),
   esperado as (
-    select cb.fecha_vencimiento - (extract(isodow from cb.fecha_vencimiento)::integer - 1) as semana, co.empresa_id, sum(cb.monto) as total
+    select cb.fecha_vencimiento - (extract(isodow from cb.fecha_vencimiento)::integer - 1) as semana, co.empresa_id,
+           sum(cb.monto) as total, count(distinct cb.contrato_id) as contratos
     from public.cuotas_base cb
     join public.contratos co on co.id = cb.contrato_id
     cross join rango r
     where co.estado in ('activo', 'terminado') and cb.fecha_vencimiento between r.desde and r.lunes + 6
     group by 1, 2
+  ),
+  primeras as (
+    select co.empresa_id, min(cb.fecha_vencimiento) as fecha
+    from public.cuotas_base cb
+    join public.contratos co on co.id = cb.contrato_id
+    where co.estado in ('activo', 'terminado')
+    group by cb.contrato_id, co.empresa_id
+  ),
+  nuevos as (
+    select pr.fecha - (extract(isodow from pr.fecha)::integer - 1) as semana, pr.empresa_id, count(*) as total
+    from primeras pr
+    cross join rango r
+    where pr.fecha between r.desde and r.lunes + 6
+    group by 1, 2
   )
-  select s.semana, e.id, coalesce(c.total, 0)::numeric(12, 2), coalesce(x.total, 0)::numeric(12, 2)
+  select s.semana, e.id, coalesce(c.total, 0)::numeric(12, 2), coalesce(x.total, 0)::numeric(12, 2),
+         coalesce(x.contratos, 0)::integer, coalesce(nv.total, 0)::integer
   from semanas s
   cross join public.empresas e
   left join cobrado c on c.semana = s.semana and c.empresa_id = e.id
   left join esperado x on x.semana = s.semana and x.empresa_id = e.id
+  left join nuevos nv on nv.semana = s.semana and nv.empresa_id = e.id
   where public.es_dueno()
   order by s.semana, e.nombre;
 $$;
+revoke all on function public.cobranza_semanal(integer) from public, anon;
+grant execute on function public.cobranza_semanal(integer) to authenticated;
 
 
 -- Espacio usado por las fotos en Supabase Storage (medidor del panel; solo el dueño).
