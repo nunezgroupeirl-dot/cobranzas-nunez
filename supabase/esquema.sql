@@ -1334,24 +1334,58 @@ begin
 end;
 $$;
 
--- Guarda los datos del contrato impreso llenados en la página (solo el dueño)
+-- Cajero de oficina (o cobrador sin puesto elegido): llena contratos, pero una sola vez.
+create or replace function public.es_cajero()
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (
+    select 1 from public.perfiles p
+    where p.id = auth.uid() and p.activo and p.rol = 'cobrador' and p.puesto is distinct from 'ruta'
+  );
+$$;
+revoke all on function public.es_cajero() from public, anon;
+grant execute on function public.es_cajero() to authenticated;
+
+-- Guarda los datos del contrato impreso. Los administradores lo llenan y corrigen cuando quieran.
+-- El cajero de oficina lo llena UNA SOLA VEZ (contrato activo, con vehículo y todavía sin llenar):
+-- después ya no puede cambiarlo; si hay un error, lo corrige el señor Andrés (pedido del dueño, dic. 2026).
 create or replace function public.guardar_documento_contrato(p_contrato_id uuid, p_documento jsonb)
 returns void
 language plpgsql
 security definer
 set search_path = ''
 as $$
+declare
+  v_contrato public.contratos;
 begin
-  if not public.es_admin() then
-    raise exception 'SIN_PERMISO' using errcode = '42501';
-  end if;
   if p_documento is null or jsonb_typeof(p_documento) <> 'object' or length(p_documento::text) > 20000 then
     raise exception 'Datos del contrato no válidos.';
   end if;
-  update public.contratos set documento = p_documento where id = p_contrato_id;
+  if public.es_admin() then
+    update public.contratos set documento = p_documento where id = p_contrato_id;
+    if not found then
+      raise exception 'El contrato no existe.';
+    end if;
+    return;
+  end if;
+  if not public.es_cajero() then
+    raise exception 'SIN_PERMISO' using errcode = '42501';
+  end if;
+  select * into v_contrato from public.contratos where id = p_contrato_id for update;
   if not found then
     raise exception 'El contrato no existe.';
   end if;
+  if v_contrato.estado <> 'activo' or v_contrato.moto_id is null then
+    raise exception 'Este contrato no se puede llenar.';
+  end if;
+  if v_contrato.documento is not null then
+    raise exception 'Este contrato ya está llenado y no se puede cambiar. Si hay un error, lo corrige el señor Andrés.';
+  end if;
+  update public.contratos set documento = p_documento where id = p_contrato_id;
 end;
 $$;
 

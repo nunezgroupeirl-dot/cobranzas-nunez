@@ -516,8 +516,15 @@ export function crearDatosSimulados(): Datos {
     async guardarDocumentoContrato(id, documento) {
       await pausa();
       const s = leer();
-      exigirAdmin(s);
+      const quien = exigirSesion(s);
       const c = s.contratos.find((x) => x.id === id);
+      if (quien.rol !== "administrador") {
+        // igual que en la base: el cajero de oficina lo llena una sola vez; el de ruta no puede
+        if (quien.puesto === "ruta") throw new ErrorDatos("SIN_PERMISO", "Solo el administrador puede hacer esto.");
+        if (!c) throw new ErrorDatos("NO_EXISTE", "El contrato no existe.");
+        if (c.estado !== "activo" || !c.moto_id) throw new ErrorDatos("NO_PERMITIDO", "Este contrato no se puede llenar.");
+        if (c.documento) throw new ErrorDatos("NO_PERMITIDO", "Este contrato ya está llenado y no se puede cambiar. Si hay un error, lo corrige el señor Andrés.");
+      }
       if (!c) throw new ErrorDatos("NO_EXISTE", "El contrato no existe.");
       c.documento = documento;
       guardar(s);

@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import type { TramiteVencido } from "@/lib/tramite";
+import { esCajero } from "./menu";
 import { useSesion } from "./Sesion";
 
 // No se consulta en cada clic: como mucho una vez cada 20 s, salvo al entrar a "Datos pendientes"
@@ -57,15 +58,17 @@ export function usePorInmovilizar(ruta: string): number {
 
 /**
  * Placas en trámite que ya pasaron los 30 días sin contrato firmado: aviso arriba de cada pantalla
- * que no se quita hasta que se suba el contrato firmado. Solo para administradores.
+ * que no se quita hasta que se suba el contrato firmado. Para administradores y el cajero de oficina
+ * (él llena esos contratos desde "Contratos por llenar").
  */
 export function useTramitesVencidos(ruta: string): TramiteVencido[] {
-  const { datos, esAdmin } = useSesion();
+  const { datos, esAdmin, perfil } = useSesion();
+  const ve = esAdmin || esCajero(perfil);
   const [lista, setLista] = useState<TramiteVencido[]>([]);
   const ultima = useRef(0);
 
   useEffect(() => {
-    if (!esAdmin) return;
+    if (!ve) return;
     const ahora = Date.now();
     if (ahora - ultima.current < ESPERA_MS && !AL_INSTANTE.some((r) => ruta.startsWith(r)) && !ruta.startsWith("/contratos")) return;
     ultima.current = ahora;
@@ -73,7 +76,7 @@ export function useTramitesVencidos(ruta: string): TramiteVencido[] {
       .tramitesVencidos()
       .then(setLista)
       .catch(() => undefined);
-  }, [datos, esAdmin, ruta]);
+  }, [datos, ve, ruta]);
 
-  return esAdmin ? lista : [];
+  return ve ? lista : [];
 }

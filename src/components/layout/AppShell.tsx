@@ -6,7 +6,7 @@ import { BuscadorGlobal } from "./BuscadorGlobal";
 import { useConEmpresa } from "./empresa";
 import { Marca } from "./Marca";
 import { FiltroEmpresa } from "./FiltroEmpresa";
-import { menuPara, type ItemMenu } from "./menu";
+import { esCajero, menuPara, type ItemMenu } from "./menu";
 import { RecordatorioReporte } from "./RecordatorioReporte";
 import { useContratosPorFirmar, usePorInmovilizar, useTramitesVencidos } from "./avisoContratos";
 import { AvisoTramite } from "./AvisoTramite";
@@ -138,7 +138,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           )}
           <RecordatorioReporte />
           <AvisoInmovilizar cuantos={porInmovilizar} enlace={conEmpresa("/morosos?filtro=inmovilizar")} enLista={ruta.startsWith("/morosos")} />
-          <AvisoTramite lista={tramites} conEmpresa={conEmpresa} />
+          <AvisoTramite lista={tramites} conEmpresa={conEmpresa} cajero={esCajero(perfil)} />
           {children}
         </main>
       </div>

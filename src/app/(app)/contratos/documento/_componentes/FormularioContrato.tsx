@@ -18,6 +18,13 @@ interface Props {
   cuentas: string[];
   /** contrato con varios vehículos: los demás (se editan en el cliente) */
   extras?: Moto[];
+  /**
+   * Cajero de oficina: lo llena UNA SOLA VEZ. Sin "Guardar avance", sin pasar datos a las fichas del cliente
+   * y con confirmación antes de guardar; después queda en solo lectura (lo corrige el señor Andrés).
+   */
+  soloUnaVez?: boolean;
+  /** después de guardarlo (modo una sola vez): la página lo vuelve a cargar ya bloqueado */
+  alTerminar?: () => void;
 }
 
 const nulo = (x: string) => x.trim() || null;
@@ -27,7 +34,7 @@ const ULTIMO = TOTAL_PASOS - 1;
  * Pasarela del contrato: 4 pasos + revisión, uno a la vez. Todo es obligatorio
  * (solo quedan en blanco firmas y huellas). Al final sale la plantilla del contrato ya llenada, lista para firmar.
  */
-export function FormularioContrato({ contrato, cliente, moto, empresa, iniciales, cuentas, extras = [] }: Props) {
+export function FormularioContrato({ contrato, cliente, moto, empresa, iniciales, cuentas, extras = [], soloUnaVez = false, alTerminar }: Props) {
   const { datos } = useSesion();
   // Los datos iniciales solo arrancan el formulario (la página lo monta con key = id del contrato)
   // react-doctor-disable-next-line no-derived-useState
@@ -35,6 +42,8 @@ export function FormularioContrato({ contrato, cliente, moto, empresa, iniciales
   const [paso, setPaso] = useState(0);
   const [intentado, setIntentado] = useState<Set<number>>(() => new Set());
   const [actualizarFichas, setActualizarFichas] = useState(true);
+  // el cajero confirma que revisó todo: después de guardar ya no lo puede cambiar
+  const [revisado, setRevisado] = useState(false);
   const [ocupado, setOcupado] = useState<"" | "guardar" | "pdf">("");
   const [aviso, setAviso] = useState<{ tipo: "exito" | "error"; texto: string } | null>(null);
   const previa = useDeferredValue(f);
@@ -91,7 +100,8 @@ export function FormularioContrato({ contrato, cliente, moto, empresa, iniciales
 
   const guardar = async () => {
     await datos.guardarDocumentoContrato(contrato.id, { ...f, fin: fechaFin(f) });
-    if (actualizarFichas) await pasarAFichas();
+    // el cajero no cambia las fichas (empresa, cliente ni vehículo): solo llena el contrato
+    if (actualizarFichas && !soloUnaVez) await pasarAFichas();
   };
 
   const soloGuardar = async () => {
@@ -109,6 +119,7 @@ export function FormularioContrato({ contrato, cliente, moto, empresa, iniciales
 
   const guardarYDescargar = async () => {
     if (!completo) return setAviso({ tipo: "error", texto: "Aún faltan datos: corrígelos con el botón “Corregir”." });
+    if (soloUnaVez && !revisado) return setAviso({ tipo: "error", texto: "Marca la casilla de que revisaste el contrato: después de guardarlo ya no se puede cambiar." });
     // la ventana se abre en el clic (si no, el navegador la bloquea) y se llena después de guardar
     const ventana = window.open("", "_blank");
     if (!ventana) return setAviso({ tipo: "error", texto: "El navegador bloqueó la ventana. Permite las ventanas emergentes para este sitio." });
@@ -119,6 +130,11 @@ export function FormularioContrato({ contrato, cliente, moto, empresa, iniciales
       ventana.document.open();
       ventana.document.write(htmlContrato(f, { extras }));
       ventana.document.close();
+      if (soloUnaVez) {
+        // ya quedó guardado y bloqueado: la página lo muestra en solo lectura (con el botón para imprimirlo otra vez)
+        alTerminar?.();
+        return;
+      }
       setAviso({ tipo: "exito", texto: "Listo: en la ventana nueva elige la impresora o “Guardar como PDF”. Ya firmado, súbelo en la pantalla del contrato." });
     } catch (e) {
       ventana.close();
@@ -169,10 +185,16 @@ export function FormularioContrato({ contrato, cliente, moto, empresa, iniciales
               {aviso.texto}
             </Aviso>
           )}
-          {paso === ULTIMO && (
+          {paso === ULTIMO && !soloUnaVez && (
             <label className="flex items-center gap-2 text-sm">
               <input type="checkbox" checked={actualizarFichas} onChange={(e) => setActualizarFichas(e.target.checked)} className="size-5 shrink-0 accent-marca" />
               Pasar también estos datos a las fichas (empresa, DNI y dirección del cliente, placa y ficha de la moto)
+            </label>
+          )}
+          {paso === ULTIMO && soloUnaVez && (
+            <label className="flex items-start gap-2 rounded-xl bg-amarillo-suave p-3 text-sm font-semibold">
+              <input type="checkbox" checked={revisado} onChange={(e) => setRevisado(e.target.checked)} className="mt-0.5 size-5 shrink-0 accent-marca" />
+              Revisé todo el contrato. Sé que después de guardarlo ya no lo podré cambiar (si hay un error, lo corrige el señor Andrés).
             </label>
           )}
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -180,14 +202,17 @@ export function FormularioContrato({ contrato, cliente, moto, empresa, iniciales
               ← Atrás
             </Boton>
             <div className="flex flex-wrap gap-2">
-              <Boton variante="secundario" cargando={ocupado === "guardar"} onClick={soloGuardar}>
-                Guardar avance
-              </Boton>
+              {/* el cajero no guarda avances: lo guarda una sola vez, completo */}
+              {!soloUnaVez && (
+                <Boton variante="secundario" cargando={ocupado === "guardar"} onClick={soloGuardar}>
+                  Guardar avance
+                </Boton>
+              )}
               {paso < ULTIMO ? (
                 <Boton onClick={siguiente}>Siguiente →</Boton>
               ) : (
-                <Boton cargando={ocupado === "pdf"} onClick={guardarYDescargar} disabled={!completo}>
-                  Guardar y descargar PDF
+                <Boton cargando={ocupado === "pdf"} onClick={guardarYDescargar} disabled={!completo || (soloUnaVez && !revisado)}>
+                  {soloUnaVez ? "Guardar (una sola vez) y descargar PDF" : "Guardar y descargar PDF"}
                 </Boton>
               )}
             </div>

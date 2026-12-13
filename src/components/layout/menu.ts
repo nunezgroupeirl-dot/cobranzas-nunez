@@ -11,6 +11,8 @@ export interface ItemMenu {
   soloOficina?: boolean;
   /** solo el dueño (Andrés); otro administrador no lo ve */
   soloDueno?: boolean;
+  /** solo el cajero de oficina (el cobrador de ruta no lo ve) */
+  soloCajero?: boolean;
 }
 
 const TODOS: Rol[] = ["administrador", "cobrador"];
@@ -22,6 +24,7 @@ export const MENU: ItemMenu[] = [
   { href: "/pagos/nuevo", texto: "Registrar pago", corto: "Pagar", icono: "M12 5v14M5 12h14", roles: TODOS, enCelular: true },
   { href: "/prestamos/nuevo", texto: "Nuevo préstamo", corto: "Préstamo", icono: "M12 1v22M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6", roles: ADMIN, enCelular: false },
   { href: "/morosos", texto: "¿Quién no paga?", corto: "Morosos", icono: "M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0", roles: TODOS, enCelular: true },
+  { href: "/contratos/llenar", texto: "Contratos por llenar", corto: "Contratos", icono: "M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9zM14 3v6h6M8 13h8M8 17h5", roles: ["cobrador"], enCelular: true, soloCajero: true },
   { href: "/contratos", texto: "Vehículos y contratos", corto: "Contratos", icono: "M5 17a2 2 0 1 0 0-4 2 2 0 0 0 0 4M19 17a2 2 0 1 0 0-4 2 2 0 0 0 0 4M7 15h8l2-5h-4l-2-3H8M14 10l-3 5", roles: ADMIN, enCelular: true },
   { href: "/pagos", texto: "Historial de pagos", corto: "Historial", icono: "M3 6h18v12H3zM3 10h18M7 15h3", roles: ADMIN, enCelular: false },
   { href: "/panel", texto: "Panel del dueño", corto: "Panel", icono: "M4 20V10M10 20V4M16 20v-7M22 20H2", roles: ADMIN, enCelular: true, soloDueno: true },
@@ -44,9 +47,17 @@ const esDueno = (p: QuienEs) => p.rol === "administrador" && p.es_dueno === true
  */
 export const veClientes = (p: QuienEs) => p.rol === "administrador";
 
+/**
+ * Cajero de oficina (o cobrador sin puesto elegido): además de cobrar, llena los contratos que faltan,
+ * pero UNA SOLA VEZ (después solo lo corrige el señor Andrés) y ve los avisos de placa en trámite. Pedido del dueño (dic. 2026).
+ */
+export const esCajero = (p: QuienEs) => p.rol === "cobrador" && p.puesto !== "ruta";
+
 /** Menú según el rol. El cobrador de ruta ve primero "¿Quién no paga?" (es su lista de visitas). */
 export const menuPara = (perfil: QuienEs) => {
-  const items = MENU.filter((m) => m.roles.includes(perfil.rol) && (!m.soloOficina || veClientes(perfil)) && (!m.soloDueno || esDueno(perfil)));
+  const items = MENU.filter(
+    (m) => m.roles.includes(perfil.rol) && (!m.soloOficina || veClientes(perfil)) && (!m.soloDueno || esDueno(perfil)) && (!m.soloCajero || esCajero(perfil)),
+  );
   return perfil.rol === "cobrador" && perfil.puesto === "ruta" ? [...items].sort((a, b) => Number(b.href === "/morosos") - Number(a.href === "/morosos")) : items;
 };
 
@@ -56,6 +67,8 @@ export const inicioPara = (perfil: QuienEs) =>
   perfil.rol === "administrador" ? "/clientes" : perfil.puesto === "ruta" ? "/morosos" : "/pagos/nuevo";
 
 const RUTAS_TRABAJADOR = ["/pagos/nuevo", "/morosos"];
+// el cajero de oficina también llena (una sola vez) e imprime los contratos que faltan
+const RUTAS_CAJERO = ["/contratos/llenar", "/contratos/documento"];
 const RUTAS_DUENO = ["/panel", "/usuarios", "/configuracion"];
 // Retiradas del sistema: nadie entra, ni escribiendo el enlace (la pantalla existe, pero sin acceso).
 const RUTAS_RETIRADAS = ["/importar"];
@@ -64,4 +77,6 @@ export const rutaPermitida = (perfil: QuienEs, ruta: string) =>
     ? false
     : RUTAS_DUENO.some((r) => ruta === r || ruta.startsWith(`${r}/`))
     ? esDueno(perfil)
-    : perfil.rol === "administrador" || RUTAS_TRABAJADOR.some((r) => ruta === r || ruta.startsWith(`${r}/`));
+    : perfil.rol === "administrador" ||
+      RUTAS_TRABAJADOR.some((r) => ruta === r || ruta.startsWith(`${r}/`)) ||
+      (esCajero(perfil) && RUTAS_CAJERO.some((r) => ruta === r || ruta.startsWith(`${r}/`)));
