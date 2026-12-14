@@ -1,25 +1,41 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
-import { EtiquetaSemaforo, Placa, textoDocumento } from "@/components/ui";
+import { EtiquetaSemaforo, Placa, formatoFecha, formatoSoles, textoDocumento } from "@/components/ui";
 import { claveBusqueda, coincide, normalizar } from "@/lib/texto";
-import type { EstadoCliente } from "@/types/database";
+import type { ClienteOperacion, EstadoCliente } from "@/types/database";
 import { useSesion } from "./Sesion";
 import { veClientes } from "./menu";
 
 const MAXIMO = 8;
 /** Los datos de la búsqueda se reutilizan 1 minuto para que abrir y cerrar sea instantáneo. */
 const VIGENCIA_MS = 60_000;
+/** Espera a que se deje de escribir antes de buscar el n.º de operación en la base. */
+const ESPERA_OPERACION_MS = 300;
 
 /** Cliente con contrato activo, o registrado sin contrato (solo para quien ve fichas). */
-type Fila = EstadoCliente & { sin_contrato?: boolean };
+type Fila = EstadoCliente & {
+  sin_contrato?: boolean;
+  /** encontrado por n.º de operación en un contrato que ya terminó o se cerró */
+  cerrado?: boolean;
+  /** armado desde la búsqueda por n.º de operación: no trae semáforo */
+  sin_estado?: boolean;
+};
+/** Un resultado: el cliente y, si se encontró por un n.º de operación, ese pago. */
+type Resultado = { fila: Fila; op?: ClienteOperacion };
+
+/** ¿Lo escrito puede ser un n.º de operación? Al menos 4 letras o números y algún número. */
+const pareceOperacion = (t: string) => {
+  const limpio = t.replace(/[^0-9a-z]/gi, "");
+  return limpio.length >= 4 && /\d/.test(limpio);
+};
 
 const esCampoDeTexto = (el: EventTarget | null) =>
   el instanceof HTMLElement && (el.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName));
 
 /**
  * Búsqueda rápida desde cualquier pantalla: Ctrl+K (⌘K en Mac) o la tecla "/".
- * Escribe nombre, DNI o placa; Enter abre la ficha y "Cobrar" va directo a registrar el pago.
+ * Escribe nombre, DNI, placa o N.º de operación (también los del cronograma); Enter abre la ficha y "Cobrar" va directo a registrar el pago.
  */
 export function BuscadorGlobal() {
   const { datos, perfil } = useSesion();
@@ -31,6 +47,24 @@ export function BuscadorGlobal() {
   const [texto, setTexto] = useState("");
   const [filas, setFilas] = useState<Fila[] | null>(null);
   const [marcado, setMarcado] = useState(0);
+  // clientes encontrados por un n.º de operación registrado a su nombre (pagos y comprobantes del cronograma)
+  const [operaciones, setOperaciones] = useState<{ texto: string; lista: ClienteOperacion[] } | null>(null);
+  const buscaOperacion = abierto && pareceOperacion(texto);
+
+  useEffect(() => {
+    if (!buscaOperacion) return;
+    let vigente = true;
+    const espera = setTimeout(() => {
+      datos
+        .buscarClientePorOperacion(texto)
+        .then((lista) => vigente && setOperaciones({ texto, lista }))
+        .catch(() => vigente && setOperaciones({ texto, lista: [] }));
+    }, ESPERA_OPERACION_MS);
+    return () => {
+      vigente = false;
+      clearTimeout(espera);
+    };
+  }, [buscaOperacion, texto, datos]);
 
   const abrir = () => {
     setTexto("");
@@ -82,13 +116,38 @@ export function BuscadorGlobal() {
   const resultados = useMemo(() => {
     const q = normalizar(texto);
     if (!q) return [];
-    const r: Fila[] = [];
+    const r: Resultado[] = [];
     for (const { e, clave } of indice) {
-      if (coincide(clave, q)) r.push(e);
+      if (coincide(clave, q)) r.push({ fila: e });
       if (r.length === MAXIMO) break;
     }
+    // después, los encontrados por n.º de operación (solo la respuesta de lo que está escrito ahora)
+    if (buscaOperacion && operaciones?.texto === texto) {
+      for (const op of operaciones.lista) {
+        // el trabajador solo cobra: un contrato ya cerrado no le sirve
+        if (!conFicha && !op.contrato_activo) continue;
+        const activa = (filas ?? []).find((f) => f.contrato_id === op.contrato_id);
+        const fila: Fila = activa ?? {
+          ...(filas?.[0] as EstadoCliente),
+          contrato_id: op.contrato_activo ? op.contrato_id : "",
+          cliente_id: op.cliente_id,
+          cliente: op.cliente,
+          dni: null,
+          tipo_doc: null,
+          placa: op.placa,
+          otras_placas: null,
+          empresa: op.empresa,
+          tipo: op.tipo === "prestamo" ? "prestamo" : "vehiculo",
+          sin_contrato: !op.contrato_activo,
+          cerrado: !op.contrato_activo,
+          sin_estado: true,
+        };
+        r.push({ fila, op });
+      }
+    }
     return r;
-  }, [texto, indice]);
+  }, [texto, indice, buscaOperacion, operaciones, filas, conFicha]);
+  const buscandoOperacion = buscaOperacion && operaciones?.texto !== texto;
 
   const ir = (href: string) => {
     setAbierto(false);
@@ -113,8 +172,8 @@ export function BuscadorGlobal() {
       setMarcado((m) => (resultados.length ? (m + paso + resultados.length) % resultados.length : 0));
     } else if (ev.key === "Enter" && resultados[marcado]) {
       ev.preventDefault();
-      if (ev.altKey) cobrar(resultados[marcado]);
-      else ficha(resultados[marcado]);
+      if (ev.altKey) cobrar(resultados[marcado].fila);
+      else ficha(resultados[marcado].fila);
     }
   };
 
@@ -125,12 +184,12 @@ export function BuscadorGlobal() {
         onClick={abrir}
         className="flex min-h-11 items-center gap-3 rounded-xl border border-borde bg-superficie px-3 text-left text-tenue hover:border-marca sm:w-full sm:max-w-md"
         aria-keyshortcuts="Control+K /"
-        aria-label="Buscar cliente, DNI o placa"
+        aria-label="Buscar cliente, DNI, placa o N.º de operación"
       >
         <svg viewBox="0 0 24 24" className="size-5 shrink-0" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden>
           <path d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14M21 21l-4.3-4.3" />
         </svg>
-        <span className="hidden flex-1 truncate sm:inline">Buscar cliente, DNI o placa</span>
+        <span className="hidden flex-1 truncate sm:inline">Buscar cliente, DNI, placa o N.º de operación</span>
         <kbd className="hidden rounded-md border border-borde bg-fondo px-1.5 font-sans text-xs font-semibold sm:inline">Ctrl K</kbd>
       </button>
 
@@ -163,8 +222,8 @@ export function BuscadorGlobal() {
                   setMarcado(0);
                 }}
                 onKeyDown={teclas}
-                placeholder="Nombre, DNI o placa"
-                aria-label="Nombre, DNI o placa"
+                placeholder="Nombre, DNI, placa o N.º de operación"
+                aria-label="Nombre, DNI, placa o N.º de operación"
                 aria-controls="resultados-busqueda"
                 className="min-h-14 flex-1 bg-transparent text-lg outline-none focus-visible:outline-none"
               />
@@ -184,23 +243,25 @@ export function BuscadorGlobal() {
             <ul id="resultados-busqueda" className="overflow-y-auto p-2" aria-label="Resultados">
               {filas === null && <li className="p-4 text-center text-tenue">Cargando clientes…</li>}
               {filas !== null && texto && resultados.length === 0 && (
-                <li className="p-4 text-center text-tenue">Ningún cliente coincide con «{texto}».</li>
+                <li className="p-4 text-center text-tenue">
+                  {buscandoOperacion ? "Buscando también por N.º de operación…" : `Ningún cliente coincide con «${texto}».`}
+                </li>
               )}
               {filas !== null && !texto && (
                 <li className="p-4 text-center text-sm text-tenue">
                   {conFicha ? (
                     <>
-                      Escribe para buscar. <b>Enter</b> abre la ficha · <b>Alt + Enter</b> registra un pago.
+                      Escribe nombre, DNI, placa o <b>N.º de operación</b>. <b>Enter</b> abre la ficha · <b>Alt + Enter</b> registra un pago.
                     </>
                   ) : (
                     <>
-                      Escribe para buscar. <b>Enter</b> registra un pago.
+                      Escribe nombre, DNI, placa o <b>N.º de operación</b>. <b>Enter</b> registra un pago.
                     </>
                   )}
                 </li>
               )}
-              {resultados.map((e, i) => (
-                <li key={e.contrato_id || `cli-${e.cliente_id}`}>
+              {resultados.map(({ fila: e, op }, i) => (
+                <li key={op ? `op-${i}-${op.contrato_id}` : e.contrato_id || `cli-${e.cliente_id}`}>
                   <div
                     className={`flex items-center gap-3 rounded-xl px-3 py-2.5 ${i === marcado ? "bg-marca-suave" : ""}`}
                     onMouseEnter={() => setMarcado(i)}
@@ -218,12 +279,21 @@ export function BuscadorGlobal() {
                         <span className="block truncate text-sm text-tenue">
                           {conFicha ? [textoDocumento(e.dni, e.tipo_doc), e.empresa].filter(Boolean).join(" · ") : e.empresa}
                         </span>
+                        {/* por qué salió: el pago con ese n.º de operación registrado a su nombre */}
+                        {op && (
+                          <span className="num mt-0.5 block truncate text-sm font-semibold text-marca-oscura">
+                            🔎 Op. {op.nro_operacion} · {formatoSoles(op.monto)} · {formatoFecha(op.fecha_pago)}
+                            {op.anulado && <span className="text-rojo"> · pago anulado</span>}
+                          </span>
+                        )}
                       </span>
                     </button>
-                    {e.sin_contrato ? (
+                    {e.cerrado ? (
+                      <span className="shrink-0 rounded-full bg-fondo px-2.5 py-1 text-xs font-bold text-tenue">Contrato cerrado</span>
+                    ) : e.sin_contrato ? (
                       <span className="shrink-0 rounded-full bg-amarillo-suave px-2.5 py-1 text-xs font-bold text-amarillo">Sin contrato</span>
                     ) : (
-                      conFicha && <EtiquetaSemaforo color={e.color} semanas={e.semanas_atraso} frecuencia={e.frecuencia} />
+                      conFicha && !e.sin_estado && <EtiquetaSemaforo color={e.color} semanas={e.semanas_atraso} frecuencia={e.frecuencia} />
                     )}
                     <button type="button" hidden={e.sin_contrato} onClick={() => cobrar(e)} className="min-h-10 shrink-0 rounded-lg bg-marca px-3 text-sm font-semibold text-white hover:bg-marca-oscura">
                       Cobrar

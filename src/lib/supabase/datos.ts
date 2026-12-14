@@ -26,6 +26,7 @@ import type {
   Moto,
   Pago,
   PagoOperacion,
+  ClienteOperacion,
   Perfil,
   RegistrarPagoArgs,
   RegistrarPagoAnteriorArgs,
@@ -165,6 +166,8 @@ export interface Datos {
   marcarRecordatorio(contratoId: string): Promise<void>;
   /** Busca pagos por su n.º de operación y devuelve de qué cliente vino cada uno (solo el dueño). */
   buscarPorOperacion(nro: string): Promise<PagoOperacion[]>;
+  /** Buscador general: clientes con un n.º de operación registrado a su nombre (igual, o que lo contenga desde 6 caracteres). */
+  buscarClientePorOperacion(nro: string): Promise<ClienteOperacion[]>;
   // público
   consultaPublica(dni: string): Promise<ConsultaPublica | null>;
   // usuarios

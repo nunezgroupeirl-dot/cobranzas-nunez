@@ -993,6 +993,41 @@ as $$
   order by p.creado_en desc;
 $$;
 
+-- Buscador general: encuentra al cliente por un n.º de operación registrado a su nombre (pagos del día a día
+-- y comprobantes de las cuotas que ya pagó en su cronograma). Pedido del señor Andrés por problemas con transferencias.
+-- Lo usa el personal (ya puede leer los pagos). Se comparan solo letras y números (sin espacios ni guiones):
+-- igual al número, o que lo contenga si se escriben 6 caracteres o más. Máximo 8 resultados.
+create or replace function public.buscar_cliente_operacion(p_nro text)
+returns table (
+  contrato_id uuid, cliente_id uuid, cliente text, empresa text, tipo text, placa text,
+  contrato_activo boolean, nro_operacion text, fecha_pago date, monto numeric, anulado boolean
+)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  with q as (select lower(regexp_replace(coalesce(p_nro, ''), '[^0-9A-Za-z]', '', 'g')) as t)
+  select ct.id, cl.id, cl.nombres, e.nombre, ct.tipo::text,
+         case when ct.tipo = 'prestamo' then null else m.placa end,
+         ct.estado = 'activo', p.nro_operacion, p.fecha_pago, p.monto, p.anulado
+  from public.pagos p
+  cross join q
+  join public.contratos ct on ct.id = p.contrato_id
+  join public.clientes cl on cl.id = ct.cliente_id
+  join public.empresas e on e.id = ct.empresa_id
+  left join public.motos m on m.id = ct.moto_id
+  where public.es_staff()
+    and length(q.t) >= 4
+    and p.nro_operacion is not null
+    and (
+      lower(regexp_replace(p.nro_operacion, '[^0-9A-Za-z]', '', 'g')) = q.t
+      or (length(q.t) >= 6 and lower(regexp_replace(p.nro_operacion, '[^0-9A-Za-z]', '', 'g')) like '%' || q.t || '%')
+    )
+  order by (lower(regexp_replace(p.nro_operacion, '[^0-9A-Za-z]', '', 'g')) = q.t) desc, p.anulado, p.fecha_pago desc
+  limit 8;
+$$;
+
 -- Corrige el monto y la fecha de un pago registrado con error (solo el dueño). Reaplica los pagos y recalcula las cuotas.
 create or replace function public.editar_pago(p_pago_id uuid, p_monto numeric, p_fecha date)
 returns void
@@ -2333,6 +2368,8 @@ revoke all on function public.marcar_recordatorio(uuid) from public, anon;
 grant execute on function public.marcar_recordatorio(uuid) to authenticated;
 revoke all on function public.buscar_pago_operacion(text) from public, anon;
 grant execute on function public.buscar_pago_operacion(text) to authenticated;
+revoke all on function public.buscar_cliente_operacion(text) from public, anon;
+grant execute on function public.buscar_cliente_operacion(text) to authenticated;
 revoke all on function public.cerrar_contrato(uuid, text) from public, anon;
 revoke all on function public.actualizar_usuario(uuid, public.rol_usuario, boolean) from public, anon;
 revoke all on function public.importar_cliente(jsonb) from public, anon;

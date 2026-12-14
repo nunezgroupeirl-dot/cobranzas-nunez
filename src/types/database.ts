@@ -208,6 +208,22 @@ export interface PagoOperacion {
   placa: string | null;
 }
 
+/** Buscador general: un cliente encontrado por un n.º de operación registrado a su nombre (pagos y cronograma). */
+export interface ClienteOperacion {
+  contrato_id: string;
+  cliente_id: string;
+  cliente: string;
+  empresa: string;
+  /** "vehiculo" o "prestamo" */
+  tipo: string;
+  placa: string | null;
+  contrato_activo: boolean;
+  nro_operacion: string;
+  fecha_pago: string;
+  monto: number;
+  anulado: boolean;
+}
+
 /* ---------- Vistas ---------- */
 
 /** v_estado_cliente: una fila por contrato activo */

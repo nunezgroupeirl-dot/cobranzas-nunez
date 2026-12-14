@@ -23,6 +23,7 @@ import type {
   Moto,
   Pago,
   PagoOperacion,
+  ClienteOperacion,
   Perfil,
   RegistrarPagoResultado,
   ResumenEmpresa,
@@ -635,6 +636,11 @@ export function crearDatosReales(): Datos {
       const r = await sb.rpc("buscar_pago_operacion", { p_nro: nro });
       lanzar(r.error);
       return ((r.data ?? []) as PagoOperacion[]).map((p) => ({ ...p, monto: num(p.monto) }));
+    },
+    async buscarClientePorOperacion(nro) {
+      const r = await sb.rpc("buscar_cliente_operacion", { p_nro: nro });
+      lanzar(r.error);
+      return ((r.data ?? []) as ClienteOperacion[]).map((p) => ({ ...p, monto: num(p.monto) }));
     },
 
     /* ---------------- consulta pública ---------------- */

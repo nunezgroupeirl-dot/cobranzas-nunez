@@ -1160,6 +1160,48 @@ export function crearDatosSimulados(): Datos {
         guardar(s);
       }
     },
+    async buscarClientePorOperacion(nro) {
+      await pausa();
+      const s = leer();
+      exigirSesion(s);
+      // igual que en la base: solo letras y números; igual al número, o que lo contenga desde 6 caracteres
+      const limpiar = (x: string) => x.replace(/[^0-9a-z]/gi, "").toLowerCase();
+      const q = limpiar(nro);
+      if (q.length < 4) return [];
+      return s.pagos
+        .filter((p) => {
+          const n = limpiar(p.nro_operacion ?? "");
+          return !!n && (n === q || (q.length >= 6 && n.includes(q)));
+        })
+        .sort(
+          (a, b) =>
+            Number(limpiar(b.nro_operacion ?? "") === q) - Number(limpiar(a.nro_operacion ?? "") === q) ||
+            Number(a.anulado) - Number(b.anulado) ||
+            b.fecha_pago.localeCompare(a.fecha_pago),
+        )
+        .slice(0, 8)
+        .flatMap((p) => {
+          const ct = s.contratos.find((c) => c.id === p.contrato_id);
+          const cli = ct ? s.clientes.find((c) => c.id === ct.cliente_id) : undefined;
+          if (!ct || !cli) return [];
+          const esP = (ct.tipo ?? "vehiculo") === "prestamo";
+          return [
+            {
+              contrato_id: ct.id,
+              cliente_id: cli.id,
+              cliente: cli.nombres,
+              empresa: s.empresas.find((e) => e.id === ct.empresa_id)?.nombre ?? "",
+              tipo: esP ? "prestamo" : "vehiculo",
+              placa: esP ? null : (s.motos.find((m) => m.id === ct.moto_id)?.placa ?? null),
+              contrato_activo: ct.estado === "activo",
+              nro_operacion: p.nro_operacion ?? "",
+              fecha_pago: p.fecha_pago,
+              monto: p.monto,
+              anulado: p.anulado,
+            },
+          ];
+        });
+    },
     async buscarPorOperacion(nro) {
       await pausa();
       const s = leer();
