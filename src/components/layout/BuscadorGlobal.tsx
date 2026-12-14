@@ -2,7 +2,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { EtiquetaSemaforo, Placa, formatoFecha, formatoSoles, textoDocumento } from "@/components/ui";
-import { claveBusqueda, coincide, normalizar } from "@/lib/texto";
+import { claveBusqueda, coincide, nombreConElvis, normalizar } from "@/lib/texto";
 import type { ClienteOperacion, EstadoCliente } from "@/types/database";
 import { useSesion } from "./Sesion";
 import { esRuta, veClientes } from "./menu";
@@ -83,7 +83,7 @@ export function BuscadorGlobal() {
         const conContrato = new Set(estado.map((e) => e.cliente_id));
         const sinContrato: Fila[] = clientes
           .filter((c) => !c.archivado && !conContrato.has(c.id))
-          .map((c) => ({ ...estado[0], contrato_id: "", cliente_id: c.id, cliente: c.nombres, dni: c.dni, placa: null, empresa: "", sin_contrato: true }));
+          .map((c) => ({ ...estado[0], contrato_id: "", cliente_id: c.id, cliente: c.nombres, dni: c.dni, placa: null, empresa: "", sin_contrato: true, de_elvis: c.de_elvis ?? false }));
         const r: Fila[] = [...estado, ...sinContrato];
         cache.current = { en: Date.now(), filas: r };
         setFilas(r);
@@ -114,7 +114,8 @@ export function BuscadorGlobal() {
     if (!abierto && d.open) d.close();
   }, [abierto]);
 
-  const indice = useMemo(() => (filas ?? []).map((e) => ({ e, clave: claveBusqueda(e.cliente, e.dni, e.placa, e.otras_placas) })), [filas]);
+  // con "(Elvis)" en el nombre: buscar "elvis" trae a los clientes del señor Elvis
+  const indice = useMemo(() => (filas ?? []).map((e) => ({ e, clave: claveBusqueda(nombreConElvis(e.cliente, e.de_elvis), e.dni, e.placa, e.otras_placas) })), [filas]);
   const resultados = useMemo(() => {
     const q = normalizar(texto);
     if (!q) return [];
@@ -143,6 +144,7 @@ export function BuscadorGlobal() {
           sin_contrato: !op.contrato_activo,
           cerrado: !op.contrato_activo,
           sin_estado: true,
+          de_elvis: (filas ?? []).some((f) => f.cliente_id === op.cliente_id && !!f.de_elvis),
         };
         r.push({ fila, op });
       }
@@ -284,7 +286,7 @@ export function BuscadorGlobal() {
                         <Placa placa={e.placa} tramite={!e.sin_contrato && !e.placa} tamano="chico" />
                       )}
                       <span className="min-w-0">
-                        <span className="block truncate font-semibold">{e.cliente}</span>
+                        <span className="block truncate font-semibold">{nombreConElvis(e.cliente, e.de_elvis)}</span>
                         {/* el trabajador ve solo nombre, placa y empresa (sin documento ni semáforo), igual que en Registrar pago */}
                         <span className="block truncate text-sm text-tenue">
                           {conFicha ? [textoDocumento(e.dni, e.tipo_doc), e.empresa].filter(Boolean).join(" · ") : e.empresa}

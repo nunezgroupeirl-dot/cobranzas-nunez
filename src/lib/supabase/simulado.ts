@@ -324,6 +324,7 @@ function estadoClientes(s: Estado): EstadoCliente[] {
         inmovilizar: (con.tipo ?? "vehiculo") === "vehiculo" && !!r.vencida_desde && r.vencida_desde < sumarDias(hoy, -DIAS_INMOVILIZAR),
         frecuencia: con.frecuencia ?? "semanal",
         recordatorio_en: con.recordatorio_en ?? null,
+        de_elvis: cli?.de_elvis ?? false,
       };
     });
 }
@@ -654,6 +655,15 @@ export function crearDatosSimulados(): Datos {
 
     async motos() {
       return leer().motos;
+    },
+    async marcarDeElvis(clienteId, deElvis) {
+      await pausa();
+      const s = leer();
+      exigirAdmin(s);
+      const c = s.clientes.find((x) => x.id === clienteId);
+      if (!c) throw new ErrorDatos("NO_EXISTE", "El cliente no existe.");
+      c.de_elvis = deElvis;
+      guardar(s);
     },
     async guardarMoto(m) {
       await pausa();

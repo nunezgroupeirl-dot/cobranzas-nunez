@@ -23,7 +23,7 @@ import {
   textoDocumento,
   useCarga,
 } from "@/components/ui";
-import { claveBusqueda, coincide, normalizar } from "@/lib/texto";
+import { claveBusqueda, coincide, nombreConElvis, normalizar } from "@/lib/texto";
 import type { Cliente, Contrato, Moto, TipoDoc } from "@/types/database";
 
 const MAXIMO = 8;
@@ -66,7 +66,7 @@ export function TraspasarVehiculo({ contrato, cliente, moto, saldo }: Props) {
   const resultados = useMemo(() => {
     const q = normalizar(busqueda);
     if (!q) return [];
-    return candidatos.filter((c) => coincide(claveBusqueda(c.nombres, c.dni, c.celular), q)).slice(0, MAXIMO);
+    return candidatos.filter((c) => coincide(claveBusqueda(nombreConElvis(c.nombres, c.de_elvis), c.dni, c.celular), q)).slice(0, MAXIMO);
   }, [candidatos, busqueda]);
 
   const destino = modo === "registrado" ? elegido?.nombres : nombres.trim();
@@ -184,7 +184,7 @@ export function TraspasarVehiculo({ contrato, cliente, moto, saldo }: Props) {
               {elegido ? (
                 <div className="flex items-center gap-3 rounded-xl border-2 border-marca bg-marca-suave p-3">
                   <div className="min-w-0 flex-1">
-                    <p className="font-bold">{elegido.nombres}</p>
+                    <p className="font-bold">{nombreConElvis(elegido.nombres, elegido.de_elvis)}</p>
                     <p className="text-sm text-tenue">{textoDocumento(elegido.dni, elegido.tipo_doc)}</p>
                   </div>
                   <Boton variante="fantasma" tamano="chico" onClick={() => setElegido(null)}>
@@ -219,7 +219,7 @@ export function TraspasarVehiculo({ contrato, cliente, moto, saldo }: Props) {
                           }}
                           className="flex w-full flex-col rounded-xl px-3 py-2 text-left hover:bg-fondo"
                         >
-                          <span className="font-semibold">{c.nombres}</span>
+                          <span className="font-semibold">{nombreConElvis(c.nombres, c.de_elvis)}</span>
                           <span className="text-sm text-tenue">{textoDocumento(c.dni, c.tipo_doc)}</span>
                         </button>
                       </li>

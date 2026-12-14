@@ -83,6 +83,8 @@ export interface Cliente {
   archivado?: boolean;
   archivado_en?: string | null;
   archivado_motivo?: string | null;
+  /** el cliente le pertenece al señor Elvis (primo del dueño): sale "(Elvis)" junto a su nombre */
+  de_elvis?: boolean;
 }
 
 export interface Documento {
@@ -274,6 +276,8 @@ export interface EstadoCliente {
   frecuencia?: Frecuencia;
   /** cuándo se le envió el último recordatorio de WhatsApp (para saber a quién ya se contactó) */
   recordatorio_en?: string | null;
+  /** el cliente le pertenece al señor Elvis: sale "(Elvis)" junto a su nombre */
+  de_elvis?: boolean;
 }
 
 /** v_morosos: igual a v_estado_cliente, solo con atraso, de más a menos semanas */

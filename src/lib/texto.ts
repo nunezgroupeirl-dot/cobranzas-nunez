@@ -22,6 +22,12 @@ export const alfabetico = (a: string | null | undefined, b: string | null | unde
 /** Une los campos buscables en un solo texto normalizado. Se calcula una vez por fila, no en cada tecla. */
 export const claveBusqueda = (...partes: (string | null | undefined)[]) => partes.map((p) => normalizar(p ?? "")).join("|");
 
+/**
+ * Nombre del cliente tal como sale en buscadores y listas: con "(Elvis)" si le pertenece al señor Elvis
+ * (primo del dueño; la mayoría son del señor Andrés y no llevan nada). Al buscar "elvis" aparecen todos los suyos.
+ */
+export const nombreConElvis = (nombre: string | null | undefined, deElvis?: boolean | null) => `${nombre ?? ""}${deElvis ? " (Elvis)" : ""}`;
+
 /** `true` si la consulta (ya normalizada) aparece en la clave. Consulta vacía = coincide todo. */
 export const coincide = (clave: string, q: string) => !q || clave.indexOf(q) !== -1;
 

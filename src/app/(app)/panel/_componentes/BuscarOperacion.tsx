@@ -1,7 +1,8 @@
 "use client";
-import { useState, type FormEvent } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 import { useSesion } from "@/components/layout/Sesion";
-import { Aviso, Boton, NOMBRE_MEDIO, Placa, Tarjeta, formatoFecha, formatoSoles, mensajeDeError } from "@/components/ui";
+import { Aviso, Boton, NOMBRE_MEDIO, Placa, Tarjeta, formatoFecha, formatoSoles, mensajeDeError, useCarga } from "@/components/ui";
+import { nombreConElvis } from "@/lib/texto";
 import type { PagoOperacion } from "@/types/database";
 
 /**
@@ -14,6 +15,9 @@ export function BuscarOperacion() {
   const [res, setRes] = useState<PagoOperacion[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [buscando, setBuscando] = useState(false);
+  // documentos de los clientes del señor Elvis: su nombre sale con "(Elvis)"
+  const { datos: clientes } = useCarga(() => datos.clientes(), [datos]);
+  const dniElvis = useMemo(() => new Set((clientes ?? []).filter((c) => c.de_elvis && c.dni).map((c) => c.dni as string)), [clientes]);
 
   const buscar = async (e: FormEvent) => {
     e.preventDefault();
@@ -75,7 +79,7 @@ export function BuscarOperacion() {
           {res.map((p) => (
             <li key={p.pago_id} className={`rounded-xl border p-4 ${p.anulado ? "border-rojo/40 bg-rojo-suave/30" : "border-borde bg-fondo"}`}>
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="font-bold">{p.cliente}</span>
+                <span className="font-bold">{nombreConElvis(p.cliente, !!p.dni && dniElvis.has(p.dni))}</span>
                 <span className="num font-display text-xl font-bold text-verde">{formatoSoles(p.monto)}</span>
               </div>
               <p className="mt-1 flex flex-wrap items-center gap-2 text-sm">

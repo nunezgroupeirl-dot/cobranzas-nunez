@@ -8,6 +8,7 @@ import { filtrarPorEmpresa, useConEmpresa, useEmpresa } from "@/components/layou
 import { Aviso, Boton, BotonEnlace, Cargando, Modal, mensajeDeError, Tabla, TituloPagina, formatoFecha, formatoSoles, useCarga, type Columna, NOMBRE_ESTADO_CONTRATO, Placa, IconoVehiculo } from "@/components/ui";
 import type { Contrato, Moto } from "@/types/database";
 import { claveBusqueda, coincide, normalizar } from "../clientes/_componentes/buscar";
+import { nombreConElvis } from "@/lib/texto";
 import { BotonPlantillaContrato } from "./_componentes/BotonPlantillaContrato";
 import { FormMoto } from "./_componentes/FormMoto";
 
@@ -31,7 +32,7 @@ export default function PaginaContratos() {
 
   // búsquedas por id en O(1): con cientos de contratos, .find dentro de cada fila se vuelve lento
   const mapas = useMemo(() => {
-    const clientes = new Map((info?.clientes ?? []).map((c) => [c.id, c.nombres]));
+    const clientes = new Map((info?.clientes ?? []).map((c) => [c.id, nombreConElvis(c.nombres, c.de_elvis)]));
     const placas = new Map((info?.motos ?? []).map((m) => [m.id, m.placa]));
     const cliente = (id: string | null) => (id ? clientes.get(id) : undefined);
     return {

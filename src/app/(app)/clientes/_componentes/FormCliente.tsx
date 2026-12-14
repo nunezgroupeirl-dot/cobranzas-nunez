@@ -47,6 +47,8 @@ export function FormCliente({ cliente, actuales }: { cliente?: Cliente; actuales
     recomendado_por: cliente?.recomendado_por ?? "",
     ubicacion: cliente?.ubicacion ?? "",
     empresa_id: cliente?.empresa_id ?? empresaFiltro ?? empresas[0]?.id ?? "",
+    // el cliente le pertenece al señor Elvis: su nombre sale con "(Elvis)" en buscadores y listas
+    de_elvis: cliente?.de_elvis ?? false,
   });
   const [errores, setErrores] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
@@ -114,7 +116,7 @@ export function FormCliente({ cliente, actuales }: { cliente?: Cliente; actuales
     window.location.reload();
   };
 
-  const poner = (campo: keyof typeof f, valor: string) => setF((x) => ({ ...x, [campo]: valor }));
+  const poner = (campo: Exclude<keyof typeof f, "de_elvis">, valor: string) => setF((x) => ({ ...x, [campo]: valor }));
 
   const validar = () => {
     const e: Record<string, string> = {};
@@ -213,6 +215,7 @@ export function FormCliente({ cliente, actuales }: { cliente?: Cliente; actuales
         referencia: f.referencia.trim() || null,
         recomendado_por: f.recomendado_por.trim() || null,
         ubicacion: f.ubicacion.trim() || null,
+        de_elvis: f.de_elvis === true,
       });
       hechos.current.cliente = guardado; // al reintentar se actualiza este mismo cliente (no se crea otro)
       avanzar({ paso: 1 });
@@ -378,6 +381,18 @@ export function FormCliente({ cliente, actuales }: { cliente?: Cliente; actuales
               ayuda="Quién lo recomendó o el asesor de tienda que lo mandó a la empresa."
             />
           </div>
+          <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-borde bg-fondo p-3 sm:col-span-2">
+            <input
+              type="checkbox"
+              checked={f.de_elvis === true}
+              onChange={(e) => setF((x) => ({ ...x, de_elvis: e.target.checked }))}
+              className="mt-0.5 size-5 shrink-0 accent-marca"
+            />
+            <span>
+              <span className="font-semibold">Este cliente le pertenece al señor Elvis</span>
+              <span className="block text-sm text-tenue">Su nombre saldrá con “(Elvis)” en los buscadores y listas.</span>
+            </span>
+          </label>
         </div>
       </Tarjeta>
 

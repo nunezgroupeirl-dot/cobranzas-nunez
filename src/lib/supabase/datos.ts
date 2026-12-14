@@ -114,6 +114,8 @@ export interface Datos {
   borrarDocumento(id: string): Promise<void>;
   // motos y contratos
   motos(): Promise<Moto[]>;
+  /** Marca (o desmarca) que el cliente le pertenece al señor Elvis. Solo administradores. */
+  marcarDeElvis(clienteId: string, deElvis: boolean): Promise<void>;
   /**
    * Crea o edita un vehículo. Si al crear la placa ya existe y ese vehículo está libre (al cliente anterior se le
    * cerró el contrato), se le pasa a este cliente como vehículo nuevo; el historial del anterior no cambia.

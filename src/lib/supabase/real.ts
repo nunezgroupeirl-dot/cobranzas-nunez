@@ -317,6 +317,9 @@ export function crearDatosReales(): Datos {
     async motos() {
       return todas<Moto>((a, b) => sb.from("motos").select(COLUMNAS_MOTO).order("placa").range(a, b));
     },
+    async marcarDeElvis(clienteId, deElvis) {
+      lanzar((await sb.from("clientes").update({ de_elvis: deElvis }).eq("id", clienteId)).error);
+    },
     async guardarMoto(m) {
       const { id, ...resto } = m;
       const datos = { ...resto, ...normalizarPlaca(resto.placa, resto.placa_tramite) };

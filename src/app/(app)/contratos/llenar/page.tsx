@@ -4,7 +4,7 @@ import { useMemo } from "react";
 import { useSesion } from "@/components/layout/Sesion";
 import { filtrarPorEmpresa, useEmpresa } from "@/components/layout/empresa";
 import { Aviso, Cargando, Placa, TituloPagina, formatoFecha, useCarga } from "@/components/ui";
-import { alfabetico } from "@/lib/texto";
+import { alfabetico, nombreConElvis } from "@/lib/texto";
 import type { Moto } from "@/types/database";
 
 interface Fila {
@@ -30,7 +30,7 @@ export default function ContratosPorLlenar() {
 
   const { datos: filas, cargando, error } = useCarga(async () => {
     const [contratos, clientes, motos, documentos] = await Promise.all([datos.contratos(), datos.clientes(), datos.motos(), datos.resumenDocumentos()]);
-    const nombre = new Map(clientes.map((c) => [c.id, c.nombres]));
+    const nombre = new Map(clientes.map((c) => [c.id, nombreConElvis(c.nombres, c.de_elvis)]));
     const motoPorId = new Map(motos.map((m) => [m.id, m]));
     const nombreEmpresa = new Map(empresas.map((e) => [e.id, e.nombre]));
     // los que ya tienen el contrato firmado subido ya no hacen falta aquí

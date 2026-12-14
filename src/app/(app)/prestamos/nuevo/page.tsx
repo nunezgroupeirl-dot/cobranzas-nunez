@@ -1,4 +1,5 @@
 "use client";
+import { nombreConElvis } from "@/lib/texto";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSesion } from "@/components/layout/Sesion";
@@ -58,6 +59,7 @@ function FormPrestamo() {
     referencia: "",
     recomendado_por: "",
     ubicacion: "",
+    de_elvis: false, // el cliente le pertenece al señor Elvis
   });
   const empresaInicial = empresaFiltro ?? empresas[0]?.id ?? "";
   const [empresaId, setEmpresaId] = useState(empresaInicial);
@@ -149,6 +151,7 @@ function FormPrestamo() {
               referencia: nuevo.referencia.trim() || null,
               recomendado_por: nuevo.recomendado_por.trim() || null,
               ubicacion: nuevo.ubicacion.trim() || null,
+              de_elvis: nuevo.de_elvis,
             }));
       const usa = v.usar_capital && v.capital.trim() !== "";
       const enPct = usa && Number(v.capital) !== 0 ? Number(v.capital) >= 12000 || Number(v.capital) < 2500 : false;
@@ -204,7 +207,7 @@ function FormPrestamo() {
     }
   };
 
-  const ponerNuevo = (campo: keyof typeof nuevo, valor: string) => setNuevo((x) => ({ ...x, [campo]: valor }));
+  const ponerNuevo = (campo: Exclude<keyof typeof nuevo, "de_elvis">, valor: string) => setNuevo((x) => ({ ...x, [campo]: valor }));
 
   return (
     <form onSubmit={guardar} className="flex flex-col gap-4" noValidate>
@@ -277,6 +280,18 @@ function FormPrestamo() {
             <div className="sm:col-span-2">
               <Campo etiqueta="Recomendado por" maxLength={200} value={nuevo.recomendado_por} onChange={(e) => ponerNuevo("recomendado_por", e.target.value)} />
             </div>
+            <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-borde bg-fondo p-3 sm:col-span-2">
+              <input
+                type="checkbox"
+                checked={nuevo.de_elvis}
+                onChange={(e) => setNuevo((x) => ({ ...x, de_elvis: e.target.checked }))}
+                className="mt-0.5 size-5 shrink-0 accent-marca"
+              />
+              <span>
+                <span className="font-semibold">Este cliente le pertenece al señor Elvis</span>
+                <span className="block text-sm text-tenue">Su nombre saldrá con “(Elvis)” en los buscadores y listas.</span>
+              </span>
+            </label>
           </div>
         )}
       </Tarjeta>
@@ -348,7 +363,7 @@ function BuscarCliente({ elegido, alElegir, error }: { elegido: Cliente | null; 
     const q = texto.trim().toLowerCase();
     if (!q) return [];
     return clientes
-      .filter((c) => [c.nombres, c.dni, c.celular, c.celular2].some((x) => x?.toLowerCase().includes(q)))
+      .filter((c) => [nombreConElvis(c.nombres, c.de_elvis), c.dni, c.celular, c.celular2].some((x) => x?.toLowerCase().includes(q)))
       .slice(0, 8);
   }, [clientes, texto]);
 
@@ -356,7 +371,7 @@ function BuscarCliente({ elegido, alElegir, error }: { elegido: Cliente | null; 
     return (
       <div className="flex items-center justify-between gap-3 rounded-xl border border-borde bg-fondo px-4 py-3">
         <span>
-          <b>{elegido.nombres}</b>
+          <b>{nombreConElvis(elegido.nombres, elegido.de_elvis)}</b>
           {elegido.dni ? ` · ${elegido.dni}` : ""}
           {elegido.celular ? ` · ${elegido.celular}` : ""}
         </span>
@@ -378,7 +393,7 @@ function BuscarCliente({ elegido, alElegir, error }: { elegido: Cliente | null; 
                 onClick={() => alElegir(c)}
                 className="flex w-full items-center justify-between gap-3 rounded-xl border border-borde bg-superficie px-4 py-2 text-left hover:bg-fondo"
               >
-                <span className="font-semibold">{c.nombres}</span>
+                <span className="font-semibold">{nombreConElvis(c.nombres, c.de_elvis)}</span>
                 <span className="text-sm text-tenue">{[c.dni, c.celular].filter(Boolean).join(" · ")}</span>
               </button>
             </li>

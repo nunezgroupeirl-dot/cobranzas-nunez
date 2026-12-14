@@ -1,7 +1,7 @@
 "use client";
 import { useMemo, useState } from "react";
 import { IconoVehiculo, OpcionesBoton, Placa, textoDocumento } from "@/components/ui";
-import { claveBusqueda, coincide, normalizar } from "@/lib/texto";
+import { claveBusqueda, coincide, nombreConElvis, normalizar } from "@/lib/texto";
 import type { Cliente, Empresa, Moto } from "@/types/database";
 
 /** Paso 1: la empresa que alquila (de ella salen RUC, representante y cuentas). */
@@ -26,7 +26,7 @@ export function ElegirEmpresa({ empresas, valor, alElegir, error }: { empresas: 
 /** Paso 2: buscar un cliente ya registrado, o dejarlo vacío para uno nuevo. */
 export function ElegirCliente({ clientes, elegido, alElegir }: { clientes: Cliente[]; elegido: Cliente | null; alElegir: (c: Cliente | null) => void }) {
   const [busca, setBusca] = useState("");
-  const indice = useMemo(() => clientes.map((c) => ({ c, clave: claveBusqueda(c.nombres, c.dni) })), [clientes]);
+  const indice = useMemo(() => clientes.map((c) => ({ c, clave: claveBusqueda(nombreConElvis(c.nombres, c.de_elvis), c.dni) })), [clientes]);
   const q = normalizar(busca);
   const encontrados = q.length < 2 ? [] : indice.filter((i) => coincide(i.clave, q)).slice(0, 6);
 
@@ -35,7 +35,7 @@ export function ElegirCliente({ clientes, elegido, alElegir }: { clientes: Clien
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-marca-suave p-3">
         <p>
           <span className="block text-sm text-tenue">Cliente ya registrado</span>
-          <b>{elegido.nombres}</b> · {textoDocumento(elegido.dni, elegido.tipo_doc)}
+          <b>{nombreConElvis(elegido.nombres, elegido.de_elvis)}</b> · {textoDocumento(elegido.dni, elegido.tipo_doc)}
         </p>
         <button type="button" onClick={() => alElegir(null)} className="min-h-10 rounded-lg px-3 text-sm font-semibold text-marca hover:bg-white">
           Es otro cliente (nuevo)
@@ -67,7 +67,7 @@ export function ElegirCliente({ clientes, elegido, alElegir }: { clientes: Clien
                 }}
                 className="flex min-h-12 w-full items-center justify-between gap-2 rounded-xl border border-borde px-3 text-left hover:border-marca"
               >
-                <span className="font-semibold">{c.nombres}</span>
+                <span className="font-semibold">{nombreConElvis(c.nombres, c.de_elvis)}</span>
                 <span className="num text-sm text-tenue">{textoDocumento(c.dni, c.tipo_doc)}</span>
               </button>
             </li>

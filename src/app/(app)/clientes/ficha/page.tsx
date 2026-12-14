@@ -11,6 +11,7 @@ import { HistorialPagos } from "../../pagos/_componentes/HistorialPagos";
 import { EliminarCliente } from "../_componentes/EliminarCliente";
 import { TarjetaCronograma, TarjetaDatos, TarjetaSituacion } from "../_componentes/FichaTarjetas";
 import { TraspasarVehiculo, TraspasosCliente } from "../_componentes/Traspaso";
+import { nombreConElvis } from "@/lib/texto";
 
 export default function FichaCliente() {
   const parametros = useSearchParams();
@@ -74,7 +75,7 @@ export default function FichaCliente() {
         ← Clientes
       </Link>
       <TituloPagina
-        titulo={cliente.nombres}
+        titulo={nombreConElvis(cliente.nombres, cliente.de_elvis)}
         sub={
           <span className="flex flex-wrap items-center gap-3">
             <VehiculoCliente moto={motoActiva} placa={estado?.placa} />
@@ -83,6 +84,7 @@ export default function FichaCliente() {
         }
         accion={
           <>
+            {esAdmin && <ClienteDeElvis cliente={cliente} alCambiar={recargar} />}
             {esAdmin && <ArchivarCliente cliente={cliente} alCambiar={recargar} />}
             <EliminarCliente cliente={cliente} contratos={contratos.length} pagos={pagos.length} />
             {esAdmin && (
@@ -253,6 +255,40 @@ function FaltaContrato({ clienteId }: { clienteId: string }) {
 }
 
 /** Botón "Archivar" (el cliente ya no está en la empresa). Si ya está archivado, "Restaurar". */
+/**
+ * El señor Andrés indica qué clientes le pertenecen al señor Elvis (su primo); la mayoría son suyos y no llevan nada.
+ * Marcado, el cliente sale con "(Elvis)" junto a su nombre en la ficha, los buscadores y las listas. Se quita igual.
+ */
+function ClienteDeElvis({ cliente, alCambiar }: { cliente: Cliente; alCambiar: () => void }) {
+  const { datos } = useSesion();
+  const [guardando, setGuardando] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const deElvis = !!cliente.de_elvis;
+  const cambiar = async () => {
+    setGuardando(true);
+    setError(null);
+    try {
+      await datos.marcarDeElvis(cliente.id, !deElvis);
+      alCambiar();
+    } catch (e) {
+      setError(mensajeDeError(e));
+    } finally {
+      setGuardando(false);
+    }
+  };
+  return (
+    <Boton
+      variante={deElvis ? "primario" : "secundario"}
+      cargando={guardando}
+      onClick={cambiar}
+      aria-pressed={deElvis}
+      title={deElvis ? "Este cliente es del señor Elvis. Toca para quitarlo." : "Toca si este cliente le pertenece al señor Elvis."}
+    >
+      {error ?? (deElvis ? "✓ Cliente de Elvis" : "Es cliente de Elvis")}
+    </Boton>
+  );
+}
+
 function ArchivarCliente({ cliente, alCambiar }: { cliente: Cliente; alCambiar: () => void }) {
   const { datos } = useSesion();
   const [abierto, setAbierto] = useState(false);

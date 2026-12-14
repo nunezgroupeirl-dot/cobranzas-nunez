@@ -151,6 +151,9 @@ alter table public.clientes add constraint clientes_ubicacion_check check (ubica
 -- Quién recomendó al cliente o el asesor de tienda que lo mandó a la empresa (texto libre, opcional)
 alter table public.clientes add column if not exists recomendado_por text;
 alter table public.clientes add column if not exists celular2 text;
+-- El cliente le pertenece al señor Elvis (primo del dueño). La mayoría son del señor Andrés: por defecto no.
+-- En la app sale "(Elvis)" junto a su nombre (ficha, buscadores y listas). Lo marca un administrador desde la ficha.
+alter table public.clientes add column if not exists de_elvis boolean not null default false;
 alter table public.clientes drop constraint if exists clientes_celular2_check;
 alter table public.clientes add constraint clientes_celular2_check check (celular2 is null or celular2 ~ '^(9\d{8}|\+[1-9]\d{7,14})$');
 alter table public.clientes drop constraint if exists clientes_recomendado_por_check;
@@ -1798,7 +1801,8 @@ select
   (select string_agg(coalesce(m2.placa, 'EN TRÁMITE'), ' · ' order by m2.creado_en)
      from public.motos m2 where m2.contrato_id = co.id and m2.id <> co.moto_id) as otras_placas,
   co.frecuencia,                         -- cada cuánto paga: diario, semanal, quincenal o mensual (para el recordatorio)
-  co.recordatorio_en                     -- cuándo se le envió el último recordatorio de WhatsApp (para saber a quién ya se contactó)
+  co.recordatorio_en,                    -- cuándo se le envió el último recordatorio de WhatsApp (para saber a quién ya se contactó)
+  cl.de_elvis                            -- el cliente es del señor Elvis: sale "(Elvis)" junto a su nombre
 from public.contratos co
 join public.clientes cl on cl.id = co.cliente_id
 left join public.motos m on m.id = co.moto_id   -- un préstamo no tiene vehículo
@@ -1808,6 +1812,7 @@ left join ultimo u on u.contrato_id = co.id
 where co.estado = 'activo';
 
 -- ¿Quién no paga? De más a menos semanas de atraso
+-- (select *: al agregarle una columna a v_estado_cliente hay que volver a crear esta vista para que la tenga)
 create or replace view public.v_morosos
 with (security_invoker = true) as
 select * from public.v_estado_cliente

@@ -5,7 +5,7 @@ import { SoloAdmin, useSesion } from "@/components/layout/Sesion";
 import { filtrarPorEmpresa, useConEmpresa, useEmpresa } from "@/components/layout/empresa";
 import { Aviso, Boton, Cargando, IconoVehiculo, NOMBRE_ESTADO_CONTRATO, Placa, TituloPagina, formatoFecha, formatoSoles, nombreCuota, useCarga } from "@/components/ui";
 import { fechaCuota } from "@/lib/supabase/reglas";
-import { claveBusqueda, coincide, normalizar } from "@/lib/texto";
+import { claveBusqueda, coincide, nombreConElvis, normalizar } from "@/lib/texto";
 import type { Cliente, Contrato, Moto } from "@/types/database";
 
 type EstadoContrato = Contrato["estado"];
@@ -54,7 +54,7 @@ function Historico() {
         return {
           moto: m,
           contratos: suyos,
-          clave: claveBusqueda(m.placa, m.marca, m.tipo, ...suyos.flatMap((c) => [c.cliente?.nombres, c.cliente?.dni])),
+          clave: claveBusqueda(m.placa, m.marca, m.tipo, ...suyos.flatMap((c) => [nombreConElvis(c.cliente?.nombres, c.cliente?.de_elvis), c.cliente?.dni])),
           ultimo: suyos[0]?.fecha_inicio ?? "",
         };
       })
@@ -141,7 +141,7 @@ function TarjetaVehiculo({ ficha: { moto, contratos }, conEmpresa }: { ficha: Fi
             <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${COLOR_ESTADO[c.estado]}`}>{NOMBRE_ESTADO_CONTRATO[c.estado]}</span>
             {c.cliente ? (
               <Link href={conEmpresa(`/clientes/ficha?id=${c.cliente.id}`)} className="font-semibold hover:text-marca hover:underline">
-                {c.cliente.nombres}
+                {nombreConElvis(c.cliente.nombres, c.cliente.de_elvis)}
                 {c.cliente.archivado ? " (archivado)" : ""}
               </Link>
             ) : (

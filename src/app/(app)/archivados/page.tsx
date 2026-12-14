@@ -1,4 +1,5 @@
 "use client";
+import { nombreConElvis } from "@/lib/texto";
 import Link from "next/link";
 import { useState } from "react";
 import { SoloAdmin, useSesion } from "@/components/layout/Sesion";
@@ -14,7 +15,7 @@ function Archivados() {
   const [ocupado, setOcupado] = useState<string | null>(null);
   const { datos: info, cargando, error, recargar } = useCarga(async () => {
     const [clientes, motos] = await Promise.all([datos.clientes(), datos.motos()]);
-    const nombre = new Map(clientes.map((c) => [c.id, c.nombres]));
+    const nombre = new Map(clientes.map((c) => [c.id, nombreConElvis(c.nombres, c.de_elvis)]));
     return {
       clientes: clientes.filter((c) => c.archivado),
       motos: motos.filter((m) => m.archivado).map((m) => ({ ...m, cliente: m.cliente_id ? nombre.get(m.cliente_id) : undefined })),
@@ -41,7 +42,7 @@ function Archivados() {
       titulo: "Cliente",
       celda: (c) => (
         <Link href={conEmpresa(`/clientes/ficha?id=${c.id}`)} className="font-semibold hover:text-marca hover:underline">
-          {c.nombres}
+          {nombreConElvis(c.nombres, c.de_elvis)}
         </Link>
       ),
     },

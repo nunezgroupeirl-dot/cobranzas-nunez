@@ -6,6 +6,7 @@ import { useSesion } from "@/components/layout/Sesion";
 import { filtrarPorEmpresa, useEmpresa, EMPRESA_PRESTAMOS } from "@/components/layout/empresa";
 import { Aviso, Boton, clasesBoton, COLOR_HEX, Cargando, EtiquetaSemaforo, Tabla, TituloPagina, formatoFecha, formatoSoles, hoyLima, textoDocumento, useCarga, type Columna, Placa, OtrasPlacas } from "@/components/ui";
 import { atrasoDetalle, copiarTexto, descargarExcel, enlaceWhatsApp, mensajeRecordatorio, textoWhatsApp } from "@/lib/exportar";
+import { nombreConElvis } from "@/lib/texto";
 import type { Color, Moroso } from "@/types/database";
 
 export default function PaginaMorosos() {
@@ -60,102 +61,111 @@ export default function PaginaMorosos() {
       },
     ]);
 
+  // Pensado para que todo se vea en la pantalla, sin arrastrar hacia la derecha:
+  // en pantallas anchas una tabla de 4 columnas; en laptops, tablets y celulares, tarjetas que se acomodan solas.
+  const nombreCliente = (m: Moroso) =>
+    esAdmin ? (
+      <Link href={`/clientes/ficha?id=${m.cliente_id}`} className="font-semibold break-words hover:text-marca hover:underline">
+        {nombreConElvis(m.cliente, m.de_elvis)}
+      </Link>
+    ) : (
+      <span className="font-semibold break-words">{nombreConElvis(m.cliente, m.de_elvis)}</span>
+    );
+  const vehiculo = (m: Moroso) =>
+    m.tipo === "prestamo" ? (
+      <span className="rounded-full bg-marca-suave px-2 py-0.5 text-xs font-bold whitespace-nowrap text-marca-oscura">PRÉSTAMO</span>
+    ) : (
+      <>
+        <Placa placa={m.placa} tramite={!m.placa} tamano="chico" />
+        <OtrasPlacas placas={m.otras_placas} />
+      </>
+    );
+  const comoLlegar = (m: Moroso) => {
+    const ruta = enlaceRuta(m.ubicacion, m.direccion);
+    return ruta ? (
+      <a href={ruta} target="_blank" rel="noopener noreferrer" className={`${clasesBoton("secundario", "chico")} whitespace-nowrap`}>
+        📍 Cómo llegar
+      </a>
+    ) : null;
+  };
+  const telefonos = (m: Moroso) => {
+    const numeros = [m.celular, m.celular2].filter((x): x is string => !!x);
+    if (!numeros.length) return <span className="text-sm text-tenue">Sin celular</span>;
+    const texto = mensajeRecordatorio(m);
+    return numeros.map((n) => (
+      <span key={n} className="inline-flex flex-wrap items-center gap-x-3 gap-y-1">
+        <a href={`tel:${n}`} className="num font-semibold text-marca underline">
+          {n}
+        </a>
+        <a
+          href={enlaceWhatsApp(texto, n)}
+          target="_blank"
+          rel="noreferrer"
+          onClick={() => marcarEnviado(m.contrato_id)}
+          className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-verde px-3 text-sm font-semibold whitespace-nowrap text-white shadow-sm transition select-none hover:brightness-95"
+        >
+          💬 Enviar WhatsApp
+        </a>
+      </span>
+    ));
+  };
+  const enviado = (m: Moroso) =>
+    m.recordatorio_en ? (
+      <span className="text-xs font-semibold text-verde" title={`Se le envió un recordatorio por WhatsApp ${textoEnviado(m.recordatorio_en)}`}>
+        ✓ WhatsApp enviado {textoEnviado(m.recordatorio_en)}
+      </span>
+    ) : null;
+  const atraso = (m: Moroso) => (
+    <>
+      <EtiquetaSemaforo color={m.color} semanas={m.semanas_atraso} frecuencia={m.frecuencia} texto={atrasoDetalle(m)} />
+      {m.inmovilizar && (
+        <span className="rounded-lg bg-rojo px-2 py-0.5 text-xs font-bold whitespace-nowrap text-white" title={`Debe desde el ${formatoFecha(m.vencida_desde)}`}>
+          🚫 Inmovilizar
+        </span>
+      )}
+    </>
+  );
+
   const columnas: Columna<Moroso>[] = [
-    {
-      clave: "placa",
-      titulo: "Placa",
-      celda: (m) =>
-        m.tipo === "prestamo" ? (
-          <span className="rounded-full bg-marca-suave px-2 py-0.5 text-xs font-bold whitespace-nowrap text-marca-oscura">PRÉSTAMO</span>
-        ) : (
-          <span className="flex flex-col items-start gap-1">
-            <Placa placa={m.placa} tramite={!m.placa} />
-            <OtrasPlacas placas={m.otras_placas} />
-          </span>
-        ),
-      ocultarEnMovil: true,
-    },
     {
       clave: "cliente",
       titulo: "Cliente",
       celda: (m) => (
-        <span className="flex flex-col">
-          {esAdmin ? (
-            <Link href={`/clientes/ficha?id=${m.cliente_id}`} className="font-semibold hover:text-marca hover:underline" onClick={(e) => e.stopPropagation()}>
-              {m.cliente}
-            </Link>
-          ) : (
-            <span className="font-semibold">{m.cliente}</span>
-          )}
-          {m.direccion && <span className="text-sm text-tenue">{m.direccion}</span>}
+        <span className="flex min-w-0 flex-col gap-1">
+          <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            {vehiculo(m)}
+            {nombreCliente(m)}
+          </span>
+          {m.direccion && <span className="text-sm break-words text-tenue">{m.direccion}</span>}
+          <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-tenue">
+            <span>{m.empresa}</span>
+            {comoLlegar(m)}
+          </span>
         </span>
       ),
-    },
-    {
-      clave: "mapa",
-      titulo: "Ubicación",
-      celda: (m) => {
-        const ruta = enlaceRuta(m.ubicacion, m.direccion);
-        return ruta ? (
-          <a href={ruta} target="_blank" rel="noopener noreferrer" className={`${clasesBoton("secundario", "chico")} whitespace-nowrap`}>
-            📍 Cómo llegar
-          </a>
-        ) : (
-          "—"
-        );
-      },
     },
     {
       clave: "celular",
       titulo: "Celular",
-      celda: (m) => {
-        const numeros = [m.celular, m.celular2].filter((x): x is string => !!x);
-        if (!numeros.length) return "—";
-        const texto = mensajeRecordatorio(m);
-        return (
-          <span className="flex flex-col gap-2">
-            {numeros.map((n) => (
-              <span key={n} className="inline-flex items-center gap-3">
-                <a href={`tel:${n}`} className="num font-semibold text-marca underline">
-                  {n}
-                </a>
-                <a
-                  href={enlaceWhatsApp(texto, n)}
-                  target="_blank"
-                  rel="noreferrer"
-                  onClick={() => marcarEnviado(m.contrato_id)}
-                  className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-verde px-3 text-sm font-semibold whitespace-nowrap text-white shadow-sm transition select-none hover:brightness-95"
-                >
-                  💬 Enviar WhatsApp
-                </a>
-              </span>
-            ))}
-            {m.recordatorio_en && (
-              <span className="inline-flex items-center gap-1 text-xs font-semibold text-verde" title={`Se le envió un recordatorio por WhatsApp ${textoEnviado(m.recordatorio_en)}`}>
-                ✓ WhatsApp enviado {textoEnviado(m.recordatorio_en)}
-              </span>
-            )}
-          </span>
-        );
-      },
-    },
-    {
-      clave: "atraso",
-      titulo: "Atraso",
       celda: (m) => (
-        <span className="flex flex-col items-start gap-1">
-          <EtiquetaSemaforo color={m.color} semanas={m.semanas_atraso} frecuencia={m.frecuencia} texto={atrasoDetalle(m)} />
-          {m.inmovilizar && (
-            <span className="rounded-lg bg-rojo px-2 py-0.5 text-xs font-bold whitespace-nowrap text-white" title={`Debe desde el ${formatoFecha(m.vencida_desde)}`}>
-              🚫 Inmovilizar
-            </span>
-          )}
+        <span className="flex flex-col items-start gap-2">
+          {telefonos(m)}
+          {enviado(m)}
         </span>
       ),
     },
-    { clave: "deuda", titulo: "Deuda", numero: true, celda: (m) => <span className="font-bold">{formatoSoles(m.deuda)}</span>, ocultarEnMovil: true },
-    { clave: "ultimo", titulo: "Último pago", celda: (m) => formatoFecha(m.ultimo_pago) },
-    { clave: "empresa", titulo: "Empresa", celda: (m) => m.empresa, ocultarEnMovil: true },
+    { clave: "atraso", titulo: "Atraso", celda: (m) => <span className="flex flex-col items-start gap-1">{atraso(m)}</span> },
+    {
+      clave: "deuda",
+      titulo: "Deuda",
+      numero: true,
+      celda: (m) => (
+        <span className="flex flex-col items-end">
+          <span className="font-bold whitespace-nowrap text-rojo">{formatoSoles(m.deuda)}</span>
+          <span className="text-xs whitespace-nowrap text-tenue">Último pago {formatoFecha(m.ultimo_pago)}</span>
+        </span>
+      ),
+    },
   ];
 
   const filtros: { valor: Color | "" | "inmovilizar"; texto: string }[] = [
@@ -181,7 +191,7 @@ export default function PaginaMorosos() {
           </>
         }
       />
-      <div className="mb-4 flex gap-2 overflow-x-auto" role="group" aria-label="Filtrar por color">
+      <div className="mb-4 flex flex-wrap gap-2" role="group" aria-label="Filtrar por color">
         {filtros.map((f) => (
           <button
             key={f.valor || "todos"}
@@ -210,29 +220,45 @@ export default function PaginaMorosos() {
       {error && <Aviso tipo="error">{error}</Aviso>}
       {cargando && !morosos ? (
         <Cargando />
+      ) : !lista.length ? (
+        <p className="rounded-2xl border border-dashed border-borde bg-superficie p-8 text-center text-tenue">Nadie tiene atraso. 🎉</p>
       ) : (
-        <Tabla
-          columnas={columnas}
-          filas={lista}
-          claveFila={(m) => m.contrato_id}
-          acento={(m) => COLOR_HEX[m.color]}
-          tituloMovil={(m) => (
-            <span className="flex items-center justify-between gap-2">
-              <span>
-                {m.tipo === "prestamo" ? (
-                  <span className="rounded-full bg-marca-suave px-2 py-0.5 text-xs font-bold text-marca-oscura">PRÉSTAMO</span>
-                ) : (
-                  <>
-                    <Placa placa={m.placa} tramite={!m.placa} tamano="chico" /> <OtrasPlacas placas={m.otras_placas} />
-                  </>
-                )}{" "}
-                · {m.cliente}
-              </span>
-              <span className="num text-rojo">{formatoSoles(m.deuda)}</span>
-            </span>
-          )}
-          vacio="Nadie tiene atraso. 🎉"
-        />
+        <>
+          {/* pantallas anchas: tabla */}
+          <div className="hidden xl:block">
+            <Tabla columnas={columnas} filas={lista} claveFila={(m) => m.contrato_id} acento={(m) => COLOR_HEX[m.color]} />
+          </div>
+          {/* laptops, tablets y celulares: tarjetas (dos por fila cuando hay espacio) */}
+          <ul className="grid gap-3 lg:grid-cols-2 xl:hidden">
+            {lista.map((m) => (
+              <li
+                key={m.contrato_id}
+                className="flex min-w-0 flex-col gap-2 rounded-2xl border border-borde bg-superficie p-4"
+                style={{ boxShadow: `inset 5px 0 0 ${COLOR_HEX[m.color]}` }}
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex min-w-0 flex-col gap-1">
+                    <span className="flex flex-wrap items-center gap-2">{vehiculo(m)}</span>
+                    {nombreCliente(m)}
+                  </div>
+                  <div className="flex shrink-0 flex-col items-end text-right">
+                    <span className="num font-bold text-rojo">{formatoSoles(m.deuda)}</span>
+                    <span className="text-xs text-tenue">Último pago</span>
+                    <span className="num text-xs text-tenue">{formatoFecha(m.ultimo_pago)}</span>
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">{atraso(m)}</div>
+                {m.direccion && <p className="text-sm break-words text-tenue">{m.direccion}</p>}
+                <p className="text-xs text-tenue">{m.empresa}</p>
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-borde pt-3">
+                  {telefonos(m)}
+                  {comoLlegar(m)}
+                </div>
+                {enviado(m)}
+              </li>
+            ))}
+          </ul>
+        </>
       )}
     </>
   );

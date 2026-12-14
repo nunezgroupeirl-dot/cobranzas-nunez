@@ -7,6 +7,7 @@ import { Aviso, BotonEnlace, COLOR_HEX, Cargando, EtiquetaSemaforo, Tabla, Titul
 import type { Color, EstadoCliente, Moto } from "@/types/database";
 import { alfabetico } from "@/lib/texto";
 import { claveBusqueda, coincide, normalizar } from "./_componentes/buscar";
+import { nombreConElvis } from "@/lib/texto";
 
 type Fila = EstadoCliente & {
   sin_contrato?: boolean;
@@ -154,6 +155,7 @@ export default function PaginaClientes() {
         contrato_id: "",
         cliente_id: c.id,
         cliente: c.nombres,
+        de_elvis: c.de_elvis ?? false,
         dni: c.dni,
         tipo_doc: c.tipo_doc,
         placa: motoDeCliente.get(c.id)?.placa ?? "",
@@ -183,7 +185,7 @@ export default function PaginaClientes() {
   // clave de búsqueda por fila, calculada solo cuando llegan los datos
   // (con varios vehículos, se busca también por la placa de cada uno)
   const indice = useMemo(
-    () => new Map((filas ?? []).map((f) => [f, claveBusqueda(f.cliente, f.dni, f.celular, f.celular2, ...(f.vehiculos ?? [f]).flatMap((v) => [v.placa, v.otras_placas]))])),
+    () => new Map((filas ?? []).map((f) => [f, claveBusqueda(nombreConElvis(f.cliente, f.de_elvis), f.dni, f.celular, f.celular2, ...(f.vehiculos ?? [f]).flatMap((v) => [v.placa, v.otras_placas]))])),
     [filas],
   );
 
@@ -228,7 +230,7 @@ export default function PaginaClientes() {
         f.numero ? (
           <span className="pl-4 text-sm font-semibold text-tenue">↳ {f.rotulo ?? `Vehículo ${f.numero}`}</span>
         ) : (
-          <span className="font-semibold">{f.cliente}</span>
+          <span className="font-semibold">{nombreConElvis(f.cliente, f.de_elvis)}</span>
         ),
     },
     { clave: "dni", titulo: "Documento", celda: (f) => (f.dni && !f.numero ? <span className="num">{textoDocumento(f.dni, f.tipo_doc)}</span> : null) },

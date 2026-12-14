@@ -2,7 +2,7 @@
 import { useMemo, useState } from "react";
 import { filtrarPorEmpresa, useEmpresa } from "@/components/layout/empresa";
 import { EtiquetaSemaforo, OtrasPlacas, TituloPagina, Placa, textoDocumento } from "@/components/ui";
-import { alfabetico } from "@/lib/texto";
+import { alfabetico, nombreConElvis } from "@/lib/texto";
 import type { EstadoCliente } from "@/types/database";
 import { claveBusqueda, coincide, normalizar } from "../../clientes/_componentes/buscar";
 import { pagoHoy, UltimoPago } from "./UltimoPago";
@@ -50,7 +50,7 @@ export function BuscarContrato({
       .sort((a, b) => alfabetico(a.cliente, b.cliente) || numero(a) - numero(b))
       .map((e) => ({
         estado: e,
-        clave: claveBusqueda(e.cliente, e.dni, e.placa, e.otras_placas, e.empresa, e.tipo === "prestamo" ? "préstamo" : !e.placa ? "placa en trámite" : null),
+        clave: claveBusqueda(nombreConElvis(e.cliente, e.de_elvis), e.dni, e.placa, e.otras_placas, e.empresa, e.tipo === "prestamo" ? "préstamo" : !e.placa ? "placa en trámite" : null),
       }));
   }, [estados, empresa, vehiculos]);
 
@@ -131,7 +131,7 @@ function FilaCliente({
         )}
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block font-bold break-words">{e.cliente}</span>
+        <span className="block font-bold break-words">{nombreConElvis(e.cliente, e.de_elvis)}</span>
         <span className="block text-sm text-tenue">
           {e.empresa}
           {esAdmin && (

@@ -1,4 +1,4 @@
-import { alfabetico } from "@/lib/texto";
+import { alfabetico, nombreConElvis } from "@/lib/texto";
 import type { Cliente, Color, Contrato, Documento, EstadoCliente, Frecuencia, Moto } from "@/types/database";
 
 /** Cada dato que puede faltar en un contrato activo, agrupado por dónde se completa (el contrato va en su propia pestaña). */
@@ -133,7 +133,7 @@ export function calcularPendientes({ estados, contratos, clientes, motos, docume
       cliente_id: e.cliente_id,
       empresa_id: e.empresa_id,
       empresa: e.empresa,
-      cliente: e.cliente,
+      cliente: nombreConElvis(e.cliente, e.de_elvis),
       placa: moto?.placa ?? e.placa,
       color: e.color,
       semanas: e.semanas_atraso,
@@ -156,7 +156,7 @@ export function calcularPendientes({ estados, contratos, clientes, motos, docume
       cliente_id: c.id,
       empresa_id: c.empresa_id,
       empresa: empresas?.get(c.empresa_id) ?? "",
-      cliente: c.nombres,
+      cliente: nombreConElvis(c.nombres, c.de_elvis),
       placa: moto?.placa ?? null,
       color: "verde",
       semanas: 0,

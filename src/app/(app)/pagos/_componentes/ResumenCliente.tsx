@@ -1,4 +1,5 @@
 import { EtiquetaSemaforo, Tarjeta, formatoFecha, formatoSoles, nombreCuota, Placa } from "@/components/ui";
+import { nombreConElvis } from "@/lib/texto";
 import type { EstadoCliente } from "@/types/database";
 import { UltimoPago } from "./UltimoPago";
 
@@ -10,7 +11,7 @@ export function ClienteElegidoCompacto({ estado, alCambiar }: { estado: EstadoCl
   return (
     <section aria-label="Cliente elegido" className="flex items-center gap-3 rounded-2xl border border-borde bg-superficie px-4 py-3 lg:hidden">
       <div className="min-w-0 flex-1">
-        <p className="truncate font-bold">{estado.cliente}</p>
+        <p className="truncate font-bold">{nombreConElvis(estado.cliente, estado.de_elvis)}</p>
         <p className="flex flex-wrap items-center gap-x-1 text-sm text-tenue">
           {estado.tipo === "prestamo" ? <b className="text-marca-oscura">PRÉSTAMO</b> : <Placa placa={estado.placa} tramite={!estado.placa} tamano="chico" />}
           <span>· {estado.empresa}</span>
@@ -33,7 +34,7 @@ export function ResumenCliente({ estado, esAdmin, alCambiar }: { estado: EstadoC
   return (
     <Tarjeta>
       <p className="text-sm text-tenue">Cliente</p>
-      <p className="text-xl font-extrabold">{estado.cliente}</p>
+      <p className="text-xl font-extrabold">{nombreConElvis(estado.cliente, estado.de_elvis)}</p>
       <p className="text-tenue">
         {estado.tipo === "prestamo" ? <b className="text-marca-oscura">PRÉSTAMO</b> : <Placa placa={estado.placa} tramite={!estado.placa} tamano="chico" />} · {estado.empresa}
       </p>
