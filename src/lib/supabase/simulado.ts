@@ -25,6 +25,7 @@ import type {
   Perfil,
   ResumenEmpresa,
   CobranzaSemana,
+  Traspaso,
 } from "@/types/database";
 import { ErrorDatos, type Datos } from "./datos";
 import {
@@ -70,6 +71,7 @@ interface Estado {
   cuotas: CuotaBase[];
   pagos: Pago[];
   reportes?: string[]; // meses con reporte descargado
+  traspasos?: Traspaso[]; // vehículos pasados de un cliente a otro
 }
 
 const nuevoId = () =>
@@ -778,6 +780,52 @@ export function crearDatosSimulados(): Datos {
       actualizarEstadoContrato(s, id);
       guardar(s);
     },
+    async traspasarContrato(contratoId, clienteNuevoId, motivo) {
+      await pausa();
+      const s = leer();
+      exigirDueno(s);
+      // las mismas reglas que traspasar_contrato en la base
+      const c = s.contratos.find((x) => x.id === contratoId);
+      if (!c) throw new ErrorDatos("NO_EXISTE", "El contrato no existe.");
+      if (c.estado !== "activo") throw new ErrorDatos("DATOS", "Solo se traspasa un contrato activo.");
+      if ((c.tipo ?? "vehiculo") === "prestamo" || !c.moto_id) throw new ErrorDatos("DATOS", "Solo se traspasan contratos de vehículos.");
+      const m = motivo.trim();
+      if (m.length < 3) throw new ErrorDatos("DATOS", "Escribe el motivo del traspaso.");
+      const nuevo = s.clientes.find((x) => x.id === clienteNuevoId);
+      if (!nuevo) throw new ErrorDatos("NO_EXISTE", "La persona que recibe el vehículo no existe.");
+      if (nuevo.archivado) throw new ErrorDatos("DATOS", "La persona que recibe el vehículo está archivada: restáurala primero.");
+      if (nuevo.id === c.cliente_id) throw new ErrorDatos("DATOS", "El vehículo ya está a nombre de esa persona.");
+      const anterior = s.clientes.find((x) => x.id === c.cliente_id);
+      const deuda = resumenCuotas(cuotasDe(s, c.id, fechaOperativaLima())).saldo;
+      s.traspasos = [
+        ...(s.traspasos ?? []),
+        {
+          id: nuevoId(),
+          contrato_id: c.id,
+          cliente_anterior: c.cliente_id,
+          cliente_nuevo: nuevo.id,
+          nombre_anterior: anterior?.nombres ?? "",
+          nombre_nuevo: nuevo.nombres,
+          deuda,
+          motivo: m.slice(0, 300),
+          creado_en: new Date().toISOString(),
+        },
+      ];
+      c.cliente_id = nuevo.id;
+      c.documento = null;
+      c.recordatorio_en = null;
+      for (const moto of s.motos.filter((x) => x.id === c.moto_id || x.contrato_id === c.id)) moto.cliente_id = nuevo.id;
+      for (const d of s.documentos.filter((x) => x.contrato_id === c.id && (x.tipo === "contrato" || x.tipo === "cliente_contrato"))) d.contrato_id = null;
+      guardar(s);
+    },
+    async traspasos(clienteId) {
+      await pausa();
+      const s = leer();
+      exigirAdmin(s);
+      return (s.traspasos ?? [])
+        .filter((t) => t.cliente_anterior === clienteId || t.cliente_nuevo === clienteId)
+        .sort((a, b) => b.creado_en.localeCompare(a.creado_en));
+    },
     async convertirAPrestamo(id) {
       await pausa();
       const s = leer();
@@ -1004,6 +1052,8 @@ export function crearDatosSimulados(): Datos {
       await pausa();
       const s = leer();
       const quien = exigirSesion(s);
+      // igual que en la base: el cobrador de calle no registra pagos
+      if (quien.rol === "cobrador" && quien.puesto === "ruta") throw new ErrorDatos("SIN_PERMISO", "El cobrador de calle no registra pagos: solo ve quién no paga.");
       const hoy = fechaOperativaLima();
       const antes = cuotasDe(s, args.contrato_id, hoy);
       const saldo = resumenCuotas(antes).saldo;
@@ -1028,6 +1078,7 @@ export function crearDatosSimulados(): Datos {
         anulado: false,
         motivo_anulacion: null,
         entidad_origen: args.entidad_origen?.trim() || null,
+        nota: args.medio === "efectivo" ? args.nota?.trim().slice(0, 200) || null : null,
       };
       s.pagos.push(pago);
       actualizarEstadoContrato(s, args.contrato_id);

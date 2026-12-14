@@ -24,6 +24,7 @@ import type {
   Pago,
   PagoOperacion,
   ClienteOperacion,
+  Traspaso,
   Perfil,
   RegistrarPagoResultado,
   ResumenEmpresa,
@@ -393,6 +394,20 @@ export function crearDatosReales(): Datos {
     async convertirAPrestamo(id) {
       lanzar((await sb.rpc("convertir_a_prestamo", { p_contrato_id: id })).error);
     },
+    async traspasarContrato(contratoId, clienteNuevoId, motivo) {
+      lanzar((await sb.rpc("traspasar_contrato", { p_contrato_id: contratoId, p_cliente_nuevo: clienteNuevoId, p_motivo: motivo })).error);
+    },
+    async traspasos(clienteId) {
+      // el id va dentro del filtro "or": solo se acepta un uuid
+      if (!/^[0-9a-f-]{36}$/i.test(clienteId)) return [];
+      const r = await sb
+        .from("traspasos")
+        .select("id, contrato_id, cliente_anterior, cliente_nuevo, nombre_anterior, nombre_nuevo, deuda, motivo, creado_en")
+        .or(`cliente_anterior.eq.${clienteId},cliente_nuevo.eq.${clienteId}`)
+        .order("creado_en", { ascending: false });
+      lanzar(r.error);
+      return ((r.data ?? []) as Traspaso[]).map((t) => ({ ...t, deuda: num(t.deuda) }));
+    },
 
     async contratos() {
       const filas = await todas<Contrato>((a, b) => sb.from("contratos").select("*").order("creado_en", { ascending: false }).range(a, b));
@@ -549,7 +564,7 @@ export function crearDatosReales(): Datos {
       const filas = await todas<PagoConPerfil>((a, b) => {
         let q = sb
           .from("pagos")
-          .select("id, contrato_id, monto, fecha_pago, medio, cuenta_id, nro_operacion, foto_ruta, foto_hash, registrado_por, creado_en, anulado, motivo_anulacion, cuotas_anteriores, entidad_origen, perfil:perfiles!pagos_registrado_por_fkey(nombre)")
+          .select("id, contrato_id, monto, fecha_pago, medio, cuenta_id, nro_operacion, foto_ruta, foto_hash, registrado_por, creado_en, anulado, motivo_anulacion, cuotas_anteriores, entidad_origen, nota, perfil:perfiles!pagos_registrado_por_fkey(nombre)")
           .order("fecha_pago", { ascending: false })
           .order("creado_en", { ascending: false });
         if (filtro?.contrato_id) q = q.eq("contrato_id", filtro.contrato_id);
@@ -575,6 +590,8 @@ export function crearDatosReales(): Datos {
       const d = (Array.isArray(r.data) ? r.data[0] : r.data) as RegistrarPagoResultado;
       // de qué entidad pagó (si no es una de las cuentas): el pago ya quedó registrado, esto solo lo anota
       if (args.entidad_origen?.trim()) await sb.rpc("anotar_entidad_pago", { p_pago_id: d.pago_id, p_entidad: args.entidad_origen.trim() });
+      // efectivo: la nota de quién cobró en caja o quién lo sube (el pago ya quedó registrado, esto solo la anota)
+      if (args.medio === "efectivo" && args.nota?.trim()) await sb.rpc("anotar_nota_pago", { p_pago_id: d.pago_id, p_nota: args.nota.trim() });
       return { pago_id: d.pago_id, cuotas_cubiertas: d.cuotas_cubiertas ?? [] };
     },
     async registrarPagoAnterior(args) {

@@ -76,6 +76,8 @@ export function HistorialPagos({ pagos, cuentas, etiquetas, alCambiar }: Props) 
                 {cuenta(p.cuenta_id) ? ` · ${cuenta(p.cuenta_id)}` : ""}
                 {p.nro_operacion ? ` · Op. ${p.nro_operacion}` : ""}
               </p>
+              {/* efectivo: quién cobró en caja o quién lo subió */}
+              {p.nota && <p className="text-sm font-semibold text-tinta">📝 {p.nota}</p>}
               <p className="text-sm text-tenue">
                 Registró: {p.registrado_por_nombre || "—"} · {formatoFechaHora(p.creado_en)}
               </p>

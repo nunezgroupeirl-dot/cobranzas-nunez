@@ -91,6 +91,8 @@ export default function RegistrarPago() {
   const [entidad, setEntidad] = useState("");
   const [cuentaId, setCuentaId] = useState("");
   const [nroOp, setNroOp] = useState("");
+  // solo en efectivo: quién cobró en caja o quién lo sube al sistema
+  const [nota, setNota] = useState("");
   const [foto, setFoto] = useState<File | null>(null);
   const [errores, setErrores] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
@@ -133,6 +135,7 @@ export default function RegistrarPago() {
     setMonto("");
     setNroOp("");
     setEntidad("");
+    setNota("");
     setFoto(null);
     setFecha(hoyLima());
     setErrores({});
@@ -166,6 +169,7 @@ export default function RegistrarPago() {
         foto_ruta: subida.ruta,
         foto_hash: subida.hash,
         entidad_origen: otra ? entidad.trim() : null,
+        nota: efectivo ? nota.trim() || null : null,
       });
       setResultado({ ...r, monto: Number(monto) });
     } catch (err) {
@@ -296,6 +300,18 @@ export default function RegistrarPago() {
                     autoComplete="off"
                   />
                 </>
+              )}
+              {medio === "efectivo" && (
+                <div className="sm:col-span-2">
+                  <Campo
+                    etiqueta="Nota (opcional)"
+                    value={nota}
+                    onChange={(e) => setNota(e.target.value)}
+                    maxLength={200}
+                    placeholder="Ej.: Cobró Adrián en caja · lo sube Elvis"
+                    ayuda="Quién cobró el efectivo o quién lo está subiendo al sistema."
+                  />
+                </div>
               )}
               <Campo
                 etiqueta="Fecha en que pagó"

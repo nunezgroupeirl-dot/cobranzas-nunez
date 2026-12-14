@@ -185,6 +185,8 @@ export interface Pago {
   cuotas_anteriores?: number[] | null;
   /** pagó desde una entidad que no está entre las cuentas (Lemon, Scotiabank…) */
   entidad_origen?: string | null;
+  /** pago en efectivo: quién cobró en caja o quién lo subió al sistema */
+  nota?: string | null;
 }
 
 /** Resultado de buscar un pago por su n.º de operación (solo el dueño): el pago y de qué cliente vino. */
@@ -206,6 +208,20 @@ export interface PagoOperacion {
   /** "vehiculo" o "prestamo" */
   tipo: string;
   placa: string | null;
+}
+
+/** Traspaso: el vehículo (con su deuda y cronograma) pasó de un cliente a otro. Solo el dueño lo hace. */
+export interface Traspaso {
+  id: string;
+  contrato_id: string;
+  cliente_anterior: string | null;
+  cliente_nuevo: string | null;
+  nombre_anterior: string;
+  nombre_nuevo: string;
+  /** lo que faltaba pagar al momento del traspaso */
+  deuda: number;
+  motivo: string;
+  creado_en: string;
 }
 
 /** Buscador general: un cliente encontrado por un n.º de operación registrado a su nombre (pagos y cronograma). */
@@ -385,6 +401,8 @@ export interface RegistrarPagoArgs {
   foto_hash: string;
   /** "Otra entidad": de qué banco o billetera hizo la transferencia */
   entidad_origen?: string | null;
+  /** solo efectivo: nota de quién cobró en caja o quién lo sube al sistema */
+  nota?: string | null;
 }
 
 /**

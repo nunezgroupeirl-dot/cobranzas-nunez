@@ -1345,6 +1345,88 @@ begin
 end;
 $$;
 
+-- Traspaso: un cliente le pasa su vehículo a otra persona CON la deuda y el cronograma (mismo contrato,
+-- mismas cuotas y pagos). Solo el señor Andrés (pedido del dueño, dic. 2026). El contrato queda por llenar y
+-- firmar de nuevo con los datos de la nueva persona; el contrato firmado del anterior se queda en sus documentos.
+create table if not exists public.traspasos (
+  id uuid primary key default gen_random_uuid(),
+  contrato_id uuid not null references public.contratos (id) on delete cascade,
+  cliente_anterior uuid references public.clientes (id) on delete set null,
+  cliente_nuevo uuid references public.clientes (id) on delete set null,
+  nombre_anterior text not null,
+  nombre_nuevo text not null,
+  deuda numeric(12, 2) not null default 0,
+  motivo text not null check (length(motivo) between 3 and 300),
+  documento_anterior jsonb,
+  hecho_por uuid references public.perfiles (id) on delete set null,
+  creado_en timestamptz not null default now()
+);
+create index if not exists traspasos_contrato_idx on public.traspasos (contrato_id);
+alter table public.traspasos enable row level security;
+drop policy if exists "leer traspasos" on public.traspasos;
+create policy "leer traspasos" on public.traspasos for select to authenticated using ((select public.es_admin()));
+revoke insert, update, delete on public.traspasos from anon, authenticated;
+grant select on public.traspasos to authenticated;
+
+create or replace function public.traspasar_contrato(p_contrato_id uuid, p_cliente_nuevo uuid, p_motivo text)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_c public.contratos;
+  v_anterior public.clientes;
+  v_nuevo public.clientes;
+  v_motivo text := nullif(trim(p_motivo), '');
+begin
+  if not public.es_dueno() then
+    raise exception 'SIN_PERMISO' using errcode = '42501';
+  end if;
+  select * into v_c from public.contratos where id = p_contrato_id for update;
+  if not found then
+    raise exception 'El contrato no existe.';
+  end if;
+  if v_c.estado <> 'activo' then
+    raise exception 'Solo se traspasa un contrato activo.';
+  end if;
+  if v_c.tipo = 'prestamo' or v_c.moto_id is null then
+    raise exception 'Solo se traspasan contratos de vehículos.';
+  end if;
+  if v_motivo is null or length(v_motivo) < 3 then
+    raise exception 'Escribe el motivo del traspaso.';
+  end if;
+  select * into v_anterior from public.clientes where id = v_c.cliente_id;
+  select * into v_nuevo from public.clientes where id = p_cliente_nuevo;
+  if not found then
+    raise exception 'La persona que recibe el vehículo no existe.';
+  end if;
+  if v_nuevo.archivado then
+    raise exception 'La persona que recibe el vehículo está archivada: restáurala primero.';
+  end if;
+  if v_nuevo.id = v_c.cliente_id then
+    raise exception 'El vehículo ya está a nombre de esa persona.';
+  end if;
+
+  insert into public.traspasos (contrato_id, cliente_anterior, cliente_nuevo, nombre_anterior, nombre_nuevo, deuda, motivo, documento_anterior, hecho_por)
+  values (
+    p_contrato_id, v_anterior.id, v_nuevo.id, coalesce(v_anterior.nombres, ''), v_nuevo.nombres,
+    coalesce((select sum(cb.monto - cb.monto_pagado) from public.cuotas_base cb where cb.contrato_id = p_contrato_id), 0),
+    left(v_motivo, 300), v_c.documento, auth.uid()
+  );
+
+  -- el contrato (con sus cuotas y pagos) pasa a la nueva persona y queda por llenar y firmar de nuevo
+  update public.contratos set cliente_id = v_nuevo.id, documento = null, recordatorio_en = null where id = p_contrato_id;
+  -- el vehículo principal y los adicionales de este contrato también
+  update public.motos set cliente_id = v_nuevo.id where id = v_c.moto_id or contrato_id = p_contrato_id;
+  -- el contrato firmado (y la foto con el contrato) del anterior se quedan en sus documentos, ya sin este contrato
+  update public.documentos set contrato_id = null
+  where contrato_id = p_contrato_id and tipo in ('contrato', 'cliente_contrato');
+end;
+$$;
+revoke all on function public.traspasar_contrato(uuid, uuid, text) from public, anon;
+grant execute on function public.traspasar_contrato(uuid, uuid, text) to authenticated;
+
 -- Eliminar un contrato con sus cuotas y pagos. Devuelve las fotos de pago a borrar del almacenamiento.
 create or replace function public.eliminar_contrato(p_contrato_id uuid)
 returns text[]
@@ -2405,6 +2487,47 @@ end;
 $$;
 revoke all on function public.anotar_entidad_pago(uuid, text) from public, anon;
 grant execute on function public.anotar_entidad_pago(uuid, text) to authenticated;
+
+-- Pago en efectivo: una nota libre (quién cobró en caja o quién lo sube al sistema). Pedido del dueño (dic. 2026).
+alter table public.pagos add column if not exists nota text check (nota is null or length(nota) <= 200);
+
+-- Anota la nota de un pago en efectivo recién registrado (quien lo registró o un administrador).
+create or replace function public.anotar_nota_pago(p_pago_id uuid, p_nota text)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if not public.es_staff() then
+    raise exception 'SIN_PERMISO' using errcode = '42501';
+  end if;
+  update public.pagos set nota = left(nullif(trim(p_nota), ''), 200)
+  where id = p_pago_id and not anulado and medio = 'efectivo' and (registrado_por = auth.uid() or public.es_admin());
+end;
+$$;
+revoke all on function public.anotar_nota_pago(uuid, text) from public, anon;
+grant execute on function public.anotar_nota_pago(uuid, text) to authenticated;
+
+-- El cobrador de calle (puesto "ruta", el motorizado) NO registra pagos: solo ve quién no paga y va a buscarlo.
+-- Candado en la base: aunque llegue por otro camino, su pago no se guarda. Pedido del dueño (dic. 2026).
+create or replace function public.pagos_sin_cobrador_ruta()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if exists (select 1 from public.perfiles p where p.id = auth.uid() and p.rol = 'cobrador' and p.puesto = 'ruta') then
+    raise exception 'El cobrador de calle no registra pagos: solo ve quién no paga.' using errcode = '42501';
+  end if;
+  return new;
+end;
+$$;
+revoke all on function public.pagos_sin_cobrador_ruta() from public, anon, authenticated;
+drop trigger if exists pagos_sin_cobrador_ruta on public.pagos;
+create trigger pagos_sin_cobrador_ruta before insert on public.pagos
+  for each row execute function public.pagos_sin_cobrador_ruta();
 grant execute on function public.anular_pago(uuid, text) to authenticated;
 grant execute on function public.cerrar_contrato(uuid, text) to authenticated;
 grant execute on function public.actualizar_usuario(uuid, public.rol_usuario, boolean) to authenticated;

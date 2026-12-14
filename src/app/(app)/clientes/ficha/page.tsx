@@ -10,11 +10,12 @@ import { ModalArchivar } from "../../archivados/_componentes/ModalArchivar";
 import { HistorialPagos } from "../../pagos/_componentes/HistorialPagos";
 import { EliminarCliente } from "../_componentes/EliminarCliente";
 import { TarjetaCronograma, TarjetaDatos, TarjetaSituacion } from "../_componentes/FichaTarjetas";
+import { TraspasarVehiculo, TraspasosCliente } from "../_componentes/Traspaso";
 
 export default function FichaCliente() {
   const parametros = useSearchParams();
   const id = parametros.get("id") ?? "";
-  const { datos, esAdmin } = useSesion();
+  const { datos, esAdmin, esDueno } = useSesion();
   const conEmpresa = useConEmpresa();
   // ?contrato=… llega desde un vehículo desplegado en la lista de clientes
   const [contratoSel, setContratoSel] = useState<string | null>(() => parametros.get("contrato"));
@@ -62,6 +63,10 @@ export default function FichaCliente() {
 
   const { cliente, documentos, contratos, motos, cuentas, pagos } = info;
   const { estado, deudaTotal, pagosVigentes, motoActiva } = resumen;
+  // traspaso (solo el señor Andrés): el contrato elegido, si es de vehículo y está activo
+  const contratoElegido = contratos.find((c) => c.id === contratoActivo);
+  const traspasable = esDueno && contratoElegido?.estado === "activo" && (contratoElegido.tipo ?? "vehiculo") !== "prestamo" && !!contratoElegido.moto_id;
+  const saldoElegido = (cuotas ?? []).reduce((s, q) => s + Math.max(0, q.monto - q.monto_pagado), 0);
 
   return (
     <>
@@ -127,6 +132,16 @@ export default function FichaCliente() {
           alCambiar={recargar}
         />
       )}
+      {traspasable && contratoElegido && cuotas && (
+        <TraspasarVehiculo
+          key={contratoElegido.id}
+          contrato={contratoElegido}
+          cliente={cliente}
+          moto={motos.get(contratoElegido.moto_id)}
+          saldo={Math.round(saldoElegido * 100) / 100}
+        />
+      )}
+      {esAdmin && <TraspasosCliente clienteId={cliente.id} />}
 
       <Tarjeta className="mt-4" titulo={`Historial de pagos (${pagosVigentes})`}>
         <HistorialPagos pagos={pagos} cuentas={cuentas} alCambiar={recargar} />

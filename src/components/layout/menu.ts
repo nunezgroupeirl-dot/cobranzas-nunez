@@ -13,6 +13,8 @@ export interface ItemMenu {
   soloDueno?: boolean;
   /** solo el cajero de oficina (el cobrador de ruta no lo ve) */
   soloCajero?: boolean;
+  /** el cobrador de calle (ruta) no lo ve: él no registra pagos */
+  noRuta?: boolean;
 }
 
 const TODOS: Rol[] = ["administrador", "cobrador"];
@@ -21,7 +23,7 @@ const ADMIN: Rol[] = ["administrador"];
 export const MENU: ItemMenu[] = [
   { href: "/clientes", texto: "Clientes", corto: "Clientes", icono: "M16 19v-1a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v1M9 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6M22 19v-1a4 4 0 0 0-3-3.9M16 4.1a3 3 0 0 1 0 5.8", roles: TODOS, enCelular: true, soloOficina: true },
   { href: "/pendientes", texto: "Datos pendientes", corto: "Pendientes", icono: "M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2M9 5a2 2 0 0 0 2 2h2a2 2 0 0 0 2-2M9 5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2M12 11v3M12 17h.01", roles: ADMIN, enCelular: false },
-  { href: "/pagos/nuevo", texto: "Registrar pago", corto: "Pagar", icono: "M12 5v14M5 12h14", roles: TODOS, enCelular: true },
+  { href: "/pagos/nuevo", texto: "Registrar pago", corto: "Pagar", icono: "M12 5v14M5 12h14", roles: TODOS, enCelular: true, noRuta: true },
   { href: "/prestamos/nuevo", texto: "Nuevo préstamo", corto: "Préstamo", icono: "M12 1v22M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6", roles: ADMIN, enCelular: false },
   { href: "/morosos", texto: "¿Quién no paga?", corto: "Morosos", icono: "M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0", roles: TODOS, enCelular: true },
   { href: "/contratos/llenar", texto: "Contratos por llenar", corto: "Contratos", icono: "M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9zM14 3v6h6M8 13h8M8 17h5", roles: ["cobrador"], enCelular: true, soloCajero: true },
@@ -53,20 +55,30 @@ export const veClientes = (p: QuienEs) => p.rol === "administrador";
  */
 export const esCajero = (p: QuienEs) => p.rol === "cobrador" && p.puesto !== "ruta";
 
-/** Menú según el rol. El cobrador de ruta ve primero "¿Quién no paga?" (es su lista de visitas). */
-export const menuPara = (perfil: QuienEs) => {
-  const items = MENU.filter(
-    (m) => m.roles.includes(perfil.rol) && (!m.soloOficina || veClientes(perfil)) && (!m.soloDueno || esDueno(perfil)) && (!m.soloCajero || esCajero(perfil)),
-  );
-  return perfil.rol === "cobrador" && perfil.puesto === "ruta" ? [...items].sort((a, b) => Number(b.href === "/morosos") - Number(a.href === "/morosos")) : items;
-};
+/**
+ * Cobrador de calle (motorizado, puesto "ruta"): NO registra pagos. Solo ve quién no paga y va a buscar a la persona.
+ * Pedido del dueño (dic. 2026). La base de datos tampoco le deja registrar pagos.
+ */
+export const esRuta = (p: QuienEs) => p.rol === "cobrador" && p.puesto === "ruta";
 
-/** Los trabajadores solo registran pagos y ven quién no paga.
- *  Cajero de oficina → empieza en "Registrar pago"; cobrador de ruta (puerta a puerta) → en "¿Quién no paga?". */
+/** Menú según el rol. El cobrador de ruta solo ve "¿Quién no paga?" (es su lista de visitas). */
+export const menuPara = (perfil: QuienEs) =>
+  MENU.filter(
+    (m) =>
+      m.roles.includes(perfil.rol) &&
+      (!m.soloOficina || veClientes(perfil)) &&
+      (!m.soloDueno || esDueno(perfil)) &&
+      (!m.soloCajero || esCajero(perfil)) &&
+      (!m.noRuta || !esRuta(perfil)),
+  );
+
+/** Cajero de oficina → empieza en "Registrar pago"; cobrador de ruta (puerta a puerta) → en "¿Quién no paga?". */
 export const inicioPara = (perfil: QuienEs) =>
   perfil.rol === "administrador" ? "/clientes" : perfil.puesto === "ruta" ? "/morosos" : "/pagos/nuevo";
 
-const RUTAS_TRABAJADOR = ["/pagos/nuevo", "/morosos"];
+// el cajero de oficina cobra y ve quién no paga; el cobrador de calle solo ve quién no paga
+const RUTAS_TRABAJADOR = ["/morosos"];
+const RUTAS_COBRO = ["/pagos/nuevo"];
 // el cajero de oficina también llena (una sola vez) e imprime los contratos que faltan
 const RUTAS_CAJERO = ["/contratos/llenar", "/contratos/documento"];
 const RUTAS_DUENO = ["/panel", "/usuarios", "/configuracion"];
@@ -79,4 +91,4 @@ export const rutaPermitida = (perfil: QuienEs, ruta: string) =>
     ? esDueno(perfil)
     : perfil.rol === "administrador" ||
       RUTAS_TRABAJADOR.some((r) => ruta === r || ruta.startsWith(`${r}/`)) ||
-      (esCajero(perfil) && RUTAS_CAJERO.some((r) => ruta === r || ruta.startsWith(`${r}/`)));
+      (esCajero(perfil) && [...RUTAS_COBRO, ...RUTAS_CAJERO].some((r) => ruta === r || ruta.startsWith(`${r}/`)));

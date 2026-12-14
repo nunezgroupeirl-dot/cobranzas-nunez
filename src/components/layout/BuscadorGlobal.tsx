@@ -5,7 +5,7 @@ import { EtiquetaSemaforo, Placa, formatoFecha, formatoSoles, textoDocumento } f
 import { claveBusqueda, coincide, normalizar } from "@/lib/texto";
 import type { ClienteOperacion, EstadoCliente } from "@/types/database";
 import { useSesion } from "./Sesion";
-import { veClientes } from "./menu";
+import { esRuta, veClientes } from "./menu";
 
 const MAXIMO = 8;
 /** Los datos de la búsqueda se reutilizan 1 minuto para que abrir y cerrar sea instantáneo. */
@@ -40,6 +40,8 @@ const esCampoDeTexto = (el: EventTarget | null) =>
 export function BuscadorGlobal() {
   const { datos, perfil } = useSesion();
   const conFicha = veClientes(perfil);
+  // el cobrador de calle no registra pagos: solo ve a quién buscar (sin botón Cobrar)
+  const deRuta = esRuta(perfil);
   const router = useRouter();
   const dialogo = useRef<HTMLDialogElement>(null);
   const cache = useRef<{ en: number; filas: Fila[] } | null>(null);
@@ -153,8 +155,12 @@ export function BuscadorGlobal() {
     setAbierto(false);
     router.push(href);
   };
-  const cobrar = (e: Fila) => (e.sin_contrato ? ir(`/clientes/ficha?id=${e.cliente_id}`) : ir(`/pagos/nuevo?contrato=${e.contrato_id}`));
-  // los trabajadores (cajero y cobrador de ruta) no entran a la ficha: tocar al cliente lleva a cobrarle
+  const cobrar = (e: Fila) => {
+    if (deRuta) return;
+    if (e.sin_contrato) ir(`/clientes/ficha?id=${e.cliente_id}`);
+    else ir(`/pagos/nuevo?contrato=${e.contrato_id}`);
+  };
+  // el cajero no entra a la ficha: tocar al cliente lleva a cobrarle; el cobrador de calle solo lo ve
   const ficha = (e: Fila) => (conFicha ? ir(`/clientes/ficha?id=${e.cliente_id}`) : cobrar(e));
 
   const cerrar = () => setAbierto(false);
@@ -253,6 +259,10 @@ export function BuscadorGlobal() {
                     <>
                       Escribe nombre, DNI, placa o <b>N.º de operación</b>. <b>Enter</b> abre la ficha · <b>Alt + Enter</b> registra un pago.
                     </>
+                  ) : deRuta ? (
+                    <>
+                      Escribe nombre, placa o <b>N.º de operación</b> para ver a quién buscar. La deuda está en <b>¿Quién no paga?</b>
+                    </>
                   ) : (
                     <>
                       Escribe nombre, DNI, placa o <b>N.º de operación</b>. <b>Enter</b> registra un pago.
@@ -295,7 +305,7 @@ export function BuscadorGlobal() {
                     ) : (
                       conFicha && !e.sin_estado && <EtiquetaSemaforo color={e.color} semanas={e.semanas_atraso} frecuencia={e.frecuencia} />
                     )}
-                    <button type="button" hidden={e.sin_contrato} onClick={() => cobrar(e)} className="min-h-10 shrink-0 rounded-lg bg-marca px-3 text-sm font-semibold text-white hover:bg-marca-oscura">
+                    <button type="button" hidden={e.sin_contrato || deRuta} onClick={() => cobrar(e)} className="min-h-10 shrink-0 rounded-lg bg-marca px-3 text-sm font-semibold text-white hover:bg-marca-oscura">
                       Cobrar
                     </button>
                   </div>

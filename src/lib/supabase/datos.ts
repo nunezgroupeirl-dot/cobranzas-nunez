@@ -27,6 +27,7 @@ import type {
   Pago,
   PagoOperacion,
   ClienteOperacion,
+  Traspaso,
   Perfil,
   RegistrarPagoArgs,
   RegistrarPagoAnteriorArgs,
@@ -128,6 +129,13 @@ export interface Datos {
   editarContrato(id: string, c: EditarContratoArgs): Promise<void>;
   /** Convierte un contrato de vehículo a préstamo (si se registró por error como vehículo): archiva la moto y conserva cuotas y pagos. */
   convertirAPrestamo(id: string): Promise<void>;
+  /**
+   * Traspaso (solo el dueño): el vehículo pasa a otra persona con su deuda y su cronograma (mismo contrato, cuotas y pagos).
+   * El contrato queda por llenar y firmar de nuevo; el firmado del anterior se queda en sus documentos.
+   */
+  traspasarContrato(contratoId: string, clienteNuevoId: string, motivo: string): Promise<void>;
+  /** Traspasos en los que estuvo este cliente (dio o recibió un vehículo). Solo administradores. */
+  traspasos(clienteId: string): Promise<Traspaso[]>;
   /** Capital, interés (% anual desde S/ 12 000 o soles por mes por debajo de S/ 12 000), GPS por mes y fecha de entrega. Solo administradores. */
   guardarCapital(id: string, c: CapitalContrato): Promise<void>;
   contratos(): Promise<Contrato[]>;
