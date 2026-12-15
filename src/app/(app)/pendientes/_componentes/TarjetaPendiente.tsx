@@ -24,7 +24,7 @@ export function TarjetaPendiente({ fila: f, resaltado, alEditarMoto }: Props) {
           </Link>
           <p className="mt-1 flex flex-wrap items-center gap-2 text-sm text-tenue">
             <IconoVehiculo tipo={f.moto?.tipo} />
-            <Placa placa={f.placa} tramite={f.moto?.placa_tramite} tamano="chico" />
+            <Placa placa={f.placa} tramite={f.moto?.placa_tramite} tamano="chico" color={f.moto?.color} />
             <span>{f.empresa}</span>
           </p>
         </div>

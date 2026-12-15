@@ -150,7 +150,7 @@ export function TraspasarVehiculo({ contrato, cliente, moto, saldo }: Props) {
         <div className="flex flex-col gap-4">
           {/* qué se traspasa */}
           <div className="flex flex-wrap items-center gap-3 rounded-xl bg-fondo p-3">
-            <Placa placa={moto?.placa} tramite={!moto?.placa} />
+            <Placa placa={moto?.placa} tramite={!moto?.placa} color={moto?.color} />
             <div className="min-w-0 flex-1 text-sm">
               <p>
                 De <b>{cliente.nombres}</b>

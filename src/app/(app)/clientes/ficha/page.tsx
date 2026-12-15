@@ -11,6 +11,7 @@ import { HistorialPagos } from "../../pagos/_componentes/HistorialPagos";
 import { EliminarCliente } from "../_componentes/EliminarCliente";
 import { TarjetaCronograma, TarjetaDatos, TarjetaSituacion } from "../_componentes/FichaTarjetas";
 import { TraspasarVehiculo, TraspasosCliente } from "../_componentes/Traspaso";
+import { textoColor } from "@/lib/colorVehiculo";
 import { nombreConElvis } from "@/lib/texto";
 
 export default function FichaCliente() {
@@ -78,7 +79,7 @@ export default function FichaCliente() {
         titulo={nombreConElvis(cliente.nombres, cliente.de_elvis)}
         sub={
           <span className="flex flex-wrap items-center gap-3">
-            <VehiculoCliente moto={motoActiva} placa={estado?.placa} />
+            <VehiculoCliente moto={motoActiva} placa={estado?.placa} color={estado?.color_vehiculo} />
             <DocumentoCliente dni={cliente.dni} tipo={cliente.tipo_doc} />
           </span>
         }
@@ -103,7 +104,7 @@ export default function FichaCliente() {
         .map((e) => (
           <div key={e.contrato_id} className="mb-4">
             <Aviso tipo="error">
-              <b>🚫 Inmovilizar el vehículo{e.placa ? ` ${e.placa}` : ""}.</b> Tiene 4 semanas de deuda o más (debe desde el {formatoFecha(e.vencida_desde)}):{" "}
+              <b>🚫 Inmovilizar el vehículo{e.placa ? ` ${e.placa}` : ""}{textoColor(e.color_vehiculo) ? ` (${textoColor(e.color_vehiculo).toLowerCase()})` : ""}.</b> Tiene 4 semanas de deuda o más (debe desde el {formatoFecha(e.vencida_desde)}):{" "}
               {formatoSoles(e.deuda)} vencidos.
             </Aviso>
           </div>
@@ -177,12 +178,12 @@ function AccionPrincipal({ clienteId, contratoId, esAdmin, tuvoContratos }: { cl
 }
 
 /** El vehículo que el cliente tiene en su poder: ícono, tipo y placa (o "en trámite"). */
-function VehiculoCliente({ moto, placa }: { moto?: Moto; placa?: string | null }) {
-  if (!moto) return placa ? <Placa placa={placa} tamano="grande" /> : null;
+function VehiculoCliente({ moto, placa, color }: { moto?: Moto; placa?: string | null; color?: string | null }) {
+  if (!moto) return placa ? <Placa placa={placa} tamano="grande" color={color} /> : null;
   return (
     <>
       <IconoVehiculo tipo={moto.tipo} className="h-8 w-11" conTexto />
-      <Placa placa={moto.placa} tramite={moto.placa_tramite} tamano="grande" />
+      <Placa placa={moto.placa} tramite={moto.placa_tramite} tamano="grande" color={moto.color} />
     </>
   );
 }

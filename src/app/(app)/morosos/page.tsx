@@ -76,8 +76,8 @@ export default function PaginaMorosos() {
       <span className="rounded-full bg-marca-suave px-2 py-0.5 text-xs font-bold whitespace-nowrap text-marca-oscura">PRÉSTAMO</span>
     ) : (
       <>
-        <Placa placa={m.placa} tramite={!m.placa} tamano="chico" />
-        <OtrasPlacas placas={m.otras_placas} />
+        <Placa placa={m.placa} tramite={!m.placa} tamano="chico" color={m.color_vehiculo} />
+        <OtrasPlacas placas={m.otras_placas_color ?? m.otras_placas} />
       </>
     );
   const comoLlegar = (m: Moroso) => {

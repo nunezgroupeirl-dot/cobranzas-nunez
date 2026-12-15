@@ -239,7 +239,7 @@ function Importar() {
         </span>
       ),
     },
-    { clave: "placa", titulo: "Placa", celda: (f) => <Placa placa={ES_TRAMITE.test(f.datos.placa) ? null : f.datos.placa} tramite={ES_TRAMITE.test(f.datos.placa)} tamano="chico" /> },
+    { clave: "placa", titulo: "Placa", celda: (f) => <Placa placa={ES_TRAMITE.test(f.datos.placa) ? null : f.datos.placa} tramite={ES_TRAMITE.test(f.datos.placa)} tamano="chico" color={f.datos.color} /> },
     { clave: "empresa", titulo: "Empresa", celda: (f) => f.datos.empresa, ocultarEnMovil: true },
     {
       clave: "cuotas",

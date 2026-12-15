@@ -2,7 +2,7 @@
 export function OtrasPlacas({ placas, className = "" }: { placas?: string | null; className?: string }) {
   if (!placas?.trim()) return null;
   return (
-    <span className={`text-xs font-semibold whitespace-nowrap text-marca ${className}`} title="Otros vehículos del mismo contrato">
+    <span className={`text-xs font-semibold break-words text-marca ${className}`} title="Otros vehículos del mismo contrato">
       + {placas}
     </span>
   );

@@ -66,7 +66,7 @@ function Archivados() {
       celda: (m) => (
         <span className="flex items-center gap-2">
           <IconoVehiculo tipo={m.tipo} />
-          <Placa placa={m.placa} tramite={m.placa_tramite} tamano="chico" />
+          <Placa placa={m.placa} tramite={m.placa_tramite} tamano="chico" color={m.color} />
           <span className="text-sm">{[m.marca, m.color].filter(Boolean).join(" · ")}</span>
         </span>
       ),

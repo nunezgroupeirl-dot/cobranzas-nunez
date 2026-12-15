@@ -28,8 +28,9 @@ function Historial() {
     const empresaDe = new Map<string, string>();
     info?.contratos.forEach((c) => {
       const cli = info.clientes.find((x) => x.id === c.cliente_id)?.nombres ?? "—";
-      const placa = info.motos.find((m) => m.id === c.moto_id)?.placa ?? "";
-      etiquetas.set(c.id, `${cli} · ${placa}`);
+      const moto = info.motos.find((m) => m.id === c.moto_id);
+      const color = moto?.color?.trim().toLowerCase();
+      etiquetas.set(c.id, `${cli} · ${moto?.placa ?? ""}${color ? ` (${color})` : ""}`);
       empresaDe.set(c.id, c.empresa_id);
     });
     const lista = (info?.pagos ?? []).filter((p) => (verAnulados || !p.anulado) && (!empresa || empresaDe.get(p.contrato_id) === empresa));

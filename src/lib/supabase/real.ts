@@ -431,8 +431,8 @@ export function crearDatosReales(): Datos {
     },
     async tramitesVencidos() {
       // vehículos que estuvieron en trámite, sus contratos activos y cuáles ya tienen el contrato firmado subido
-      const motos = await todas<{ id: string; placa: string | null; tramite_desde: string | null }>((a, b) =>
-        sb.from("motos").select("id, placa, tramite_desde").not("tramite_desde", "is", null).order("id").range(a, b),
+      const motos = await todas<{ id: string; placa: string | null; color: string | null; tramite_desde: string | null }>((a, b) =>
+        sb.from("motos").select("id, placa, color, tramite_desde").not("tramite_desde", "is", null).order("id").range(a, b),
       );
       if (!motos.length) return [];
       const porId = new Map(motos.map((m) => [m.id, m]));
@@ -461,6 +461,7 @@ export function crearDatosReales(): Datos {
           cliente_id: c.cliente_id,
           cliente: nombre.get(c.cliente_id) ?? "",
           placa: porId.get(c.moto_id)?.placa ?? null,
+          color: porId.get(c.moto_id)?.color ?? null,
           desde: c.fecha_entrega ?? porId.get(c.moto_id)?.tramite_desde ?? null,
         })),
         new Set(firmados.map((d) => d.contrato_id)),

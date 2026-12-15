@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
+import { textoColor } from "@/lib/colorVehiculo";
 import { DIAS_TRAMITE, type TramiteVencido } from "@/lib/tramite";
 
 const A_LA_VISTA = 3;
@@ -41,7 +42,8 @@ export function AvisoTramite({ lista, conEmpresa, cajero = false }: { lista: Tra
                 </Link>
               )}
               <p className="text-sm text-tenue">
-                {t.placa ? `Placa ${t.placa}` : "Placa aún en trámite"} · hace <b className="num text-tinta">{t.dias}</b> días
+                {t.placa ? `Placa ${t.placa}` : "Placa aún en trámite"}
+                {textoColor(t.color) ? ` · ${textoColor(t.color)}` : ""} · hace <b className="num text-tinta">{t.dias}</b> días
               </p>
             </div>
             <Link

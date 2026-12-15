@@ -13,7 +13,7 @@ export function ClienteElegidoCompacto({ estado, alCambiar }: { estado: EstadoCl
       <div className="min-w-0 flex-1">
         <p className="truncate font-bold">{nombreConElvis(estado.cliente, estado.de_elvis)}</p>
         <p className="flex flex-wrap items-center gap-x-1 text-sm text-tenue">
-          {estado.tipo === "prestamo" ? <b className="text-marca-oscura">PRÉSTAMO</b> : <Placa placa={estado.placa} tramite={!estado.placa} tamano="chico" />}
+          {estado.tipo === "prestamo" ? <b className="text-marca-oscura">PRÉSTAMO</b> : <Placa placa={estado.placa} tramite={!estado.placa} tamano="chico" color={estado.color_vehiculo} />}
           <span>· {estado.empresa}</span>
         </p>
         <UltimoPago fecha={estado.ultimo_pago} className="mt-1 block" />
@@ -36,7 +36,7 @@ export function ResumenCliente({ estado, esAdmin, alCambiar }: { estado: EstadoC
       <p className="text-sm text-tenue">Cliente</p>
       <p className="text-xl font-extrabold">{nombreConElvis(estado.cliente, estado.de_elvis)}</p>
       <p className="text-tenue">
-        {estado.tipo === "prestamo" ? <b className="text-marca-oscura">PRÉSTAMO</b> : <Placa placa={estado.placa} tramite={!estado.placa} tamano="chico" />} · {estado.empresa}
+        {estado.tipo === "prestamo" ? <b className="text-marca-oscura">PRÉSTAMO</b> : <Placa placa={estado.placa} tramite={!estado.placa} tamano="chico" color={estado.color_vehiculo} />} · {estado.empresa}
       </p>
       {esAdmin ? (
         <>

@@ -92,7 +92,7 @@ export default function PaginaContratos() {
         ) : (
           <span className="flex items-center gap-2">
             <IconoVehiculo tipo={mapas.motos.get(c.moto_id)?.tipo} />
-            <Placa placa={mapas.motos.get(c.moto_id)?.placa} tramite={mapas.motos.get(c.moto_id)?.placa_tramite} tamano="chico" />
+            <Placa placa={mapas.motos.get(c.moto_id)?.placa} tramite={mapas.motos.get(c.moto_id)?.placa_tramite} tamano="chico" color={mapas.motos.get(c.moto_id)?.color} />
           </span>
         ),
     },
@@ -122,7 +122,7 @@ export default function PaginaContratos() {
     },
   ];
   const colMotos: Columna<Moto>[] = [
-    { clave: "placa", titulo: "Placa", celda: (m) => <Placa placa={m.placa} tramite={m.placa_tramite} /> },
+    { clave: "placa", titulo: "Placa", celda: (m) => <Placa placa={m.placa} tramite={m.placa_tramite} color={m.color} /> },
     { clave: "tipo", titulo: "Tipo", celda: (m) => <IconoVehiculo tipo={m.tipo} conTexto /> },
     { clave: "marca", titulo: "Marca", celda: (m) => m.marca },
     { clave: "color", titulo: "Color", celda: (m) => m.color },

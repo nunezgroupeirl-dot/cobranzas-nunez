@@ -112,7 +112,7 @@ function FilaContrato({ f }: { f: Fila }) {
   return (
     <li className="flex flex-col gap-3 rounded-2xl border border-borde bg-superficie px-4 py-3 sm:flex-row sm:items-center">
       <span className="w-28 shrink-0 sm:w-36">
-        <Placa placa={f.moto?.placa} tramite={!f.moto?.placa} tamano="chico" />
+        <Placa placa={f.moto?.placa} tramite={!f.moto?.placa} tamano="chico" color={f.moto?.color} />
       </span>
       <span className="min-w-0 flex-1">
         <span className="block font-bold break-words">{f.cliente}</span>

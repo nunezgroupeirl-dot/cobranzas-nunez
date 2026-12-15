@@ -64,7 +64,7 @@ export default function VerContrato() {
         sub={
           <span className="flex flex-wrap items-center gap-3">
             <IconoVehiculo tipo={moto?.tipo} className="h-8 w-11" />
-            <Placa placa={moto?.placa} tramite={moto?.placa_tramite} tamano="grande" />
+            <Placa placa={moto?.placa} tramite={moto?.placa_tramite} tamano="grande" color={moto?.color} />
             <span>
               {cliente?.nombres ?? ""} · {empresa}
             </span>

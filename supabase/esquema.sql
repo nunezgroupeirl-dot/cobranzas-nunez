@@ -1802,7 +1802,13 @@ select
      from public.motos m2 where m2.contrato_id = co.id and m2.id <> co.moto_id) as otras_placas,
   co.frecuencia,                         -- cada cuánto paga: diario, semanal, quincenal o mensual (para el recordatorio)
   co.recordatorio_en,                    -- cuándo se le envió el último recordatorio de WhatsApp (para saber a quién ya se contactó)
-  cl.de_elvis                            -- el cliente es del señor Elvis: sale "(Elvis)" junto a su nombre
+  cl.de_elvis,                           -- el cliente es del señor Elvis: sale "(Elvis)" junto a su nombre
+  -- color del vehículo (no confundir con "color", que es el semáforo). Sale junto a la placa: hay clientes
+  -- con varias bajaj y en el pago solo dicen el color.
+  nullif(btrim(m.color), '')             as color_vehiculo,
+  -- los demás vehículos del contrato con su color, en el mismo orden que otras_placas: "ABC-123 (rojo) · EN TRÁMITE (azul)"
+  (select string_agg(coalesce(m2.placa, 'EN TRÁMITE') || coalesce(' (' || lower(nullif(btrim(m2.color), '')) || ')', ''), ' · ' order by m2.creado_en)
+     from public.motos m2 where m2.contrato_id = co.id and m2.id <> co.moto_id) as otras_placas_color
 from public.contratos co
 join public.clientes cl on cl.id = co.cliente_id
 left join public.motos m on m.id = co.moto_id   -- un préstamo no tiene vehículo

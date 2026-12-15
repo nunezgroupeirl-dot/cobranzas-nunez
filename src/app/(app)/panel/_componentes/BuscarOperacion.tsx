@@ -18,6 +18,9 @@ export function BuscarOperacion() {
   // documentos de los clientes del señor Elvis: su nombre sale con "(Elvis)"
   const { datos: clientes } = useCarga(() => datos.clientes(), [datos]);
   const dniElvis = useMemo(() => new Set((clientes ?? []).filter((c) => c.de_elvis && c.dni).map((c) => c.dni as string)), [clientes]);
+  // color del vehículo por su placa (la búsqueda trae la placa, no el color)
+  const { datos: motos } = useCarga(() => datos.motos(), [datos]);
+  const colorDe = useMemo(() => new Map((motos ?? []).filter((m) => m.placa).map((m) => [m.placa as string, m.color])), [motos]);
 
   const buscar = async (e: FormEvent) => {
     e.preventDefault();
@@ -86,7 +89,7 @@ export function BuscarOperacion() {
                 {p.tipo === "prestamo" ? (
                   <span className="rounded-full bg-marca-suave px-2 py-0.5 text-xs font-bold text-marca-oscura">PRÉSTAMO</span>
                 ) : (
-                  <Placa placa={p.placa} tramite={!p.placa} tamano="chico" />
+                  <Placa placa={p.placa} tramite={!p.placa} tamano="chico" color={p.placa ? colorDe.get(p.placa) : null} />
                 )}
                 <span className="text-tenue">{p.empresa}</span>
               </p>

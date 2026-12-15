@@ -50,7 +50,7 @@ export function BuscarContrato({
       .sort((a, b) => alfabetico(a.cliente, b.cliente) || numero(a) - numero(b))
       .map((e) => ({
         estado: e,
-        clave: claveBusqueda(nombreConElvis(e.cliente, e.de_elvis), e.dni, e.placa, e.otras_placas, e.empresa, e.tipo === "prestamo" ? "préstamo" : !e.placa ? "placa en trámite" : null),
+        clave: claveBusqueda(nombreConElvis(e.cliente, e.de_elvis), e.dni, e.placa, e.otras_placas, e.color_vehiculo, e.empresa, e.tipo === "prestamo" ? "préstamo" : !e.placa ? "placa en trámite" : null),
       }));
   }, [estados, empresa, vehiculos]);
 
@@ -120,13 +120,13 @@ function FilaCliente({
       onClick={() => alElegir(e.contrato_id)}
       className="flex min-h-16 w-full items-center gap-3 rounded-2xl border border-borde bg-superficie px-4 py-2.5 text-left hover:border-marca focus-visible:border-marca"
     >
-      <span className="flex w-28 shrink-0 flex-col items-start gap-1 sm:w-36">
+      <span className="flex w-[8.75rem] shrink-0 flex-col items-start gap-1 sm:w-36">
         {prestamo ? (
           <span className="rounded-full bg-marca-suave px-2 py-0.5 text-xs font-bold whitespace-nowrap text-marca-oscura">{rotuloPrestamo}</span>
         ) : (
           <>
-            <Placa placa={e.placa} tramite={!e.placa} tamano="chico" />
-            <OtrasPlacas placas={e.otras_placas} />
+            <Placa placa={e.placa} tramite={!e.placa} tamano="chico" color={e.color_vehiculo} />
+            <OtrasPlacas placas={e.otras_placas_color ?? e.otras_placas} />
           </>
         )}
       </span>

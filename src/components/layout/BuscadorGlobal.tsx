@@ -83,7 +83,7 @@ export function BuscadorGlobal() {
         const conContrato = new Set(estado.map((e) => e.cliente_id));
         const sinContrato: Fila[] = clientes
           .filter((c) => !c.archivado && !conContrato.has(c.id))
-          .map((c) => ({ ...estado[0], contrato_id: "", cliente_id: c.id, cliente: c.nombres, dni: c.dni, placa: null, empresa: "", sin_contrato: true, de_elvis: c.de_elvis ?? false }));
+          .map((c) => ({ ...estado[0], contrato_id: "", cliente_id: c.id, cliente: c.nombres, dni: c.dni, placa: null, otras_placas: null, color_vehiculo: null, otras_placas_color: null, empresa: "", sin_contrato: true, de_elvis: c.de_elvis ?? false }));
         const r: Fila[] = [...estado, ...sinContrato];
         cache.current = { en: Date.now(), filas: r };
         setFilas(r);
@@ -115,7 +115,7 @@ export function BuscadorGlobal() {
   }, [abierto]);
 
   // con "(Elvis)" en el nombre: buscar "elvis" trae a los clientes del señor Elvis
-  const indice = useMemo(() => (filas ?? []).map((e) => ({ e, clave: claveBusqueda(nombreConElvis(e.cliente, e.de_elvis), e.dni, e.placa, e.otras_placas) })), [filas]);
+  const indice = useMemo(() => (filas ?? []).map((e) => ({ e, clave: claveBusqueda(nombreConElvis(e.cliente, e.de_elvis), e.dni, e.placa, e.otras_placas, e.color_vehiculo) })), [filas]);
   const resultados = useMemo(() => {
     const q = normalizar(texto);
     if (!q) return [];
@@ -139,6 +139,9 @@ export function BuscadorGlobal() {
           tipo_doc: null,
           placa: op.placa,
           otras_placas: null,
+          // contrato ya cerrado: no se sabe el color aquí (no heredar el de filas[0], que es de otro cliente)
+          color_vehiculo: null,
+          otras_placas_color: null,
           empresa: op.empresa,
           tipo: op.tipo === "prestamo" ? "prestamo" : "vehiculo",
           sin_contrato: !op.contrato_activo,
@@ -283,7 +286,7 @@ export function BuscadorGlobal() {
                       {e.tipo === "prestamo" ? (
                         <span className="shrink-0 rounded-full bg-marca-suave px-2 py-0.5 text-xs font-bold whitespace-nowrap text-marca-oscura">PRÉSTAMO</span>
                       ) : (
-                        <Placa placa={e.placa} tramite={!e.sin_contrato && !e.placa} tamano="chico" />
+                        <Placa placa={e.placa} tramite={!e.sin_contrato && !e.placa} tamano="chico" color={e.color_vehiculo} />
                       )}
                       <span className="min-w-0">
                         <span className="block truncate font-semibold">{nombreConElvis(e.cliente, e.de_elvis)}</span>

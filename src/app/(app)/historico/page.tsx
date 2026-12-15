@@ -128,7 +128,7 @@ function TarjetaVehiculo({ ficha: { moto, contratos }, conEmpresa }: { ficha: Fi
     <li className="rounded-2xl border border-borde bg-superficie p-4">
       <div className="mb-3 flex flex-wrap items-center gap-3">
         <IconoVehiculo tipo={moto.tipo} className="h-7 w-10" />
-        <Placa placa={moto.placa} tramite={moto.placa_tramite} />
+        <Placa placa={moto.placa} tramite={moto.placa_tramite} color={moto.color} />
         <span className="font-semibold">
           {[moto.marca, moto.tipo, moto.color].filter(Boolean).join(" · ")}
         </span>

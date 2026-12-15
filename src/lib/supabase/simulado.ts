@@ -325,6 +325,12 @@ function estadoClientes(s: Estado): EstadoCliente[] {
         frecuencia: con.frecuencia ?? "semanal",
         recordatorio_en: con.recordatorio_en ?? null,
         de_elvis: cli?.de_elvis ?? false,
+        color_vehiculo: moto?.color?.trim() || null,
+        otras_placas_color:
+          s.motos
+            .filter((m) => m.contrato_id === con.id && m.id !== con.moto_id)
+            .map((m) => `${m.placa ?? "EN TRÁMITE"}${m.color?.trim() ? ` (${m.color.trim().toLowerCase()})` : ""}`)
+            .join(" · ") || null,
       };
     });
 }
@@ -887,7 +893,7 @@ export function crearDatosSimulados(): Datos {
             const m = s.motos.find((x) => x.id === c.moto_id);
             const desde = m?.tramite_desde ?? (m?.placa_tramite ? c.creado_en.slice(0, 10) : null);
             if (!m || !desde) return [];
-            return [{ contrato_id: c.id, cliente_id: c.cliente_id, cliente: s.clientes.find((x) => x.id === c.cliente_id)?.nombres ?? "", placa: m.placa, desde: c.fecha_entrega ?? desde }];
+            return [{ contrato_id: c.id, cliente_id: c.cliente_id, cliente: s.clientes.find((x) => x.id === c.cliente_id)?.nombres ?? "", placa: m.placa, color: m.color, desde: c.fecha_entrega ?? desde }];
           }),
         firmados,
         new Date(Date.now() - 5 * 3_600_000).toISOString().slice(0, 10),

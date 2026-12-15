@@ -399,8 +399,8 @@ function ElegirVehiculo({
               {/* el préstamo no tiene placa ni vehículo: su título ya dice "Préstamo" */}
               {!(v?.prestamo ?? e.tipo === "prestamo") && (
                 <span className="flex flex-wrap items-center gap-2 text-sm">
-                  <Placa placa={e.placa} tramite={!e.placa} tamano="chico" />
-                  <OtrasPlacas placas={e.otras_placas} />
+                  <Placa placa={e.placa} tramite={!e.placa} tamano="chico" color={e.color_vehiculo} />
+                  <OtrasPlacas placas={e.otras_placas_color ?? e.otras_placas} />
                   {v?.descripcion && <span className="text-tenue">{v.descripcion}</span>}
                 </span>
               )}

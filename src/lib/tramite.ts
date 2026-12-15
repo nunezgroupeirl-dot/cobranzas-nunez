@@ -8,6 +8,8 @@ export interface TramiteVencido {
   cliente: string;
   /** null = la placa sigue en trámite */
   placa: string | null;
+  /** color del vehículo (sin placa, es lo que lo distingue) */
+  color?: string | null;
   /** desde cuándo se cuentan los 30 días (la entrega del vehículo o, si no se anotó, cuando se marcó en trámite) */
   desde: string;
   dias: number;
@@ -20,7 +22,7 @@ const diasEntre = (desde: string, hasta: string) => Math.round((Date.parse(`${ha
  * Más antiguos primero.
  */
 export function tramitesVencidos(
-  filas: { contrato_id: string; cliente_id: string; cliente: string; placa: string | null; desde: string | null }[],
+  filas: { contrato_id: string; cliente_id: string; cliente: string; placa: string | null; color?: string | null; desde: string | null }[],
   firmados: Set<string>,
   hoy: string,
 ): TramiteVencido[] {

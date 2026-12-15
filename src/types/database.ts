@@ -278,6 +278,10 @@ export interface EstadoCliente {
   recordatorio_en?: string | null;
   /** el cliente le pertenece al señor Elvis: sale "(Elvis)" junto a su nombre */
   de_elvis?: boolean;
+  /** color del vehículo (no confundir con `color`, que es el semáforo); null en un préstamo o si no se anotó */
+  color_vehiculo?: string | null;
+  /** como otras_placas, con el color de cada uno: "1234-AB (rojo) · EN TRÁMITE (azul)" */
+  otras_placas_color?: string | null;
 }
 
 /** v_morosos: igual a v_estado_cliente, solo con atraso, de más a menos semanas */

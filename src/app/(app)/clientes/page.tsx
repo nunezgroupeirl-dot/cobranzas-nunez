@@ -185,7 +185,7 @@ export default function PaginaClientes() {
   // clave de búsqueda por fila, calculada solo cuando llegan los datos
   // (con varios vehículos, se busca también por la placa de cada uno)
   const indice = useMemo(
-    () => new Map((filas ?? []).map((f) => [f, claveBusqueda(nombreConElvis(f.cliente, f.de_elvis), f.dni, f.celular, f.celular2, ...(f.vehiculos ?? [f]).flatMap((v) => [v.placa, v.otras_placas]))])),
+    () => new Map((filas ?? []).map((f) => [f, claveBusqueda(nombreConElvis(f.cliente, f.de_elvis), f.dni, f.celular, f.celular2, ...(f.vehiculos ?? [f]).flatMap((v) => [v.placa, v.otras_placas, v.moto?.color ?? v.color_vehiculo]))])),
     [filas],
   );
 
@@ -258,10 +258,10 @@ export default function PaginaClientes() {
         ) : f.tipo === "prestamo" ? (
           <span className="rounded-full bg-marca-suave px-2 py-0.5 text-xs font-bold whitespace-nowrap text-marca-oscura">PRÉSTAMO</span>
         ) : f.moto || f.placa ? (
-          <span className="flex items-center gap-2">
+          <span className="flex flex-wrap items-center gap-2">
             <IconoVehiculo tipo={f.moto?.tipo} />
-            <Placa placa={f.moto?.placa ?? f.placa} tramite={f.moto?.placa_tramite} tamano="chico" />
-            <OtrasPlacas placas={f.otras_placas} />
+            <Placa placa={f.moto?.placa ?? f.placa} tramite={f.moto?.placa_tramite} tamano="chico" color={f.moto?.color ?? f.color_vehiculo} />
+            <OtrasPlacas placas={f.otras_placas_color ?? f.otras_placas} />
           </span>
         ) : (
           <span className="text-tenue">—</span>

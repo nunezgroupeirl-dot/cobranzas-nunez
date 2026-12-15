@@ -1,4 +1,5 @@
 "use client";
+import { textoColor } from "@/lib/colorVehiculo";
 import { numeroWhatsApp } from "@/lib/telefono";
 import { BotonPdfCronograma } from "@/components/reportes/PdfCronograma";
 import { useSesion } from "@/components/layout/Sesion";
@@ -157,7 +158,7 @@ export function TarjetaCronograma({ cliente, empresa, contratos, motos, document
         esPrestamo
           ? `${(etiquetas.get(contratoActivo ?? "") ?? "Préstamo") === "Préstamo" ? "Préstamo de dinero" : etiquetas.get(contratoActivo ?? "")}${empresa ? ` · ${empresa}` : ""}`
           : moto
-            ? `${varios ? (etiquetas.get(contratoActivo ?? "") ?? "Vehículo") : "Cronograma"} · ${textoPlaca(moto)} (${[moto.marca, moto.tipo].filter(Boolean).join(" ")})${empresa ? ` · ${empresa}` : ""}`
+            ? `${varios ? (etiquetas.get(contratoActivo ?? "") ?? "Vehículo") : "Cronograma"} · ${textoPlaca(moto)} (${[moto.marca, moto.tipo, textoColor(moto.color).toLowerCase()].filter(Boolean).join(" ")})${empresa ? ` · ${empresa}` : ""}`
             : "Cronograma"
       }
       accion={
@@ -198,7 +199,7 @@ export function TarjetaCronograma({ cliente, empresa, contratos, motos, document
               >
                 <span className="text-sm font-bold">{etiquetas.get(c.id)}</span>
                 <span className={`text-xs font-semibold ${(c.tipo ?? "vehiculo") === "prestamo" || m?.placa ? "" : "text-amarillo"}`}>
-                  {(c.tipo ?? "vehiculo") === "prestamo" ? "dinero" : textoPlaca(m)}
+                  {(c.tipo ?? "vehiculo") === "prestamo" ? "dinero" : `${textoPlaca(m)}${textoColor(m?.color) ? ` · ${textoColor(m?.color)}` : ""}`}
                   {c.estado !== "activo" ? ` · ${NOMBRE_ESTADO_CONTRATO[c.estado]}` : ""}
                 </span>
               </button>
@@ -289,8 +290,8 @@ function VehiculosDelContrato({ contrato, principal, motos }: { contrato: Contra
         {[principal, ...extras].map((m, i) => (
           <li key={m.id} className="flex flex-wrap items-center gap-2 text-sm">
             <span className="font-semibold">Vehículo {i + 1}</span>
-            <Placa placa={m.placa} tramite={m.placa_tramite} tamano="chico" />
-            <span className="text-tenue">{[m.tipo, m.marca, m.modelo, m.color].filter(Boolean).join(" · ")}</span>
+            <Placa placa={m.placa} tramite={m.placa_tramite} tamano="chico" color={m.color} />
+            <span className="text-tenue">{[m.tipo, m.marca, m.modelo].filter(Boolean).join(" · ")}</span>
           </li>
         ))}
       </ul>

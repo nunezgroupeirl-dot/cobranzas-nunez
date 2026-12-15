@@ -95,7 +95,7 @@ export function ElegirMoto({ motos, elegida, alElegir }: { motos: Moto[]; elegid
             className={`flex min-h-12 items-center gap-2 rounded-xl border px-3 text-sm font-semibold ${elegida?.id === m.id ? "border-marca bg-marca-suave" : "border-borde hover:border-marca"}`}
           >
             <IconoVehiculo tipo={m.tipo} />
-            <Placa placa={m.placa} tramite={m.placa_tramite} tamano="chico" /> {m.marca} {m.tipo}
+            <Placa placa={m.placa} tramite={m.placa_tramite} tamano="chico" color={m.color} /> {m.marca} {m.tipo}
           </button>
         ))}
         <button
