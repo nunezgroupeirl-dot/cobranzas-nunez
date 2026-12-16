@@ -327,6 +327,9 @@ alter table public.contratos add constraint contratos_tipo_moto_check check (
 );
 -- cuándo se le envió el último recordatorio de WhatsApp (para saber a quién ya se contactó)
 alter table public.contratos add column if not exists recordatorio_en timestamptz;
+-- Cliente del señor Elvis con un vehículo (o préstamo) que es del señor Andrés: este contrato sale "(Andrés)"
+-- en vez de "(Elvis)". Solo cuenta si el cliente está marcado como de Elvis (clientes.de_elvis). Pedido del dueño (dic. 2026).
+alter table public.contratos add column if not exists de_andres boolean not null default false;
 
 -- Fotos del vehículo: cada una ligada a su vehículo (un cliente puede tener varios).
 alter table public.documentos add column if not exists moto_id uuid references public.motos (id) on delete cascade;
@@ -1808,7 +1811,8 @@ select
   nullif(btrim(m.color), '')             as color_vehiculo,
   -- los demás vehículos del contrato con su color, en el mismo orden que otras_placas: "ABC-123 (rojo) · EN TRÁMITE (azul)"
   (select string_agg(coalesce(m2.placa, 'EN TRÁMITE') || coalesce(' (' || lower(nullif(btrim(m2.color), '')) || ')', ''), ' · ' order by m2.creado_en)
-     from public.motos m2 where m2.contrato_id = co.id and m2.id <> co.moto_id) as otras_placas_color
+     from public.motos m2 where m2.contrato_id = co.id and m2.id <> co.moto_id) as otras_placas_color,
+  co.de_andres                           -- cliente de Elvis, pero este vehículo es del señor Andrés: sale "(Andrés)"
 from public.contratos co
 join public.clientes cl on cl.id = co.cliente_id
 left join public.motos m on m.id = co.moto_id   -- un préstamo no tiene vehículo
@@ -2519,6 +2523,27 @@ end;
 $$;
 revoke all on function public.anotar_nota_pago(uuid, text) from public, anon;
 grant execute on function public.anotar_nota_pago(uuid, text) to authenticated;
+
+-- Cliente del señor Elvis: marca (o desmarca) que un vehículo suyo es del señor Andrés (solo administradores).
+-- No toca dinero, cuotas ni pagos: solo cómo sale el nombre ("(Andrés)" en vez de "(Elvis)"). Queda en la auditoría.
+create or replace function public.marcar_contrato_de_andres(p_contrato_id uuid, p_de_andres boolean)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if not public.es_admin() then
+    raise exception 'SIN_PERMISO' using errcode = '42501';
+  end if;
+  update public.contratos set de_andres = coalesce(p_de_andres, false) where id = p_contrato_id;
+  if not found then
+    raise exception 'No se encontró el contrato.' using errcode = 'P0002';
+  end if;
+end;
+$$;
+revoke all on function public.marcar_contrato_de_andres(uuid, boolean) from public, anon;
+grant execute on function public.marcar_contrato_de_andres(uuid, boolean) to authenticated;
 
 -- El cobrador de calle (puesto "ruta", el motorizado) NO registra pagos: solo ve quién no paga y va a buscarlo.
 -- Candado en la base: aunque llegue por otro camino, su pago no se guarda. Pedido del dueño (dic. 2026).

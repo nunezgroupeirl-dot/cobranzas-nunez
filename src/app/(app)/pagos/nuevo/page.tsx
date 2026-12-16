@@ -404,6 +404,8 @@ function ElegirVehiculo({
                   {v?.descripcion && <span className="text-tenue">{v.descripcion}</span>}
                 </span>
               )}
+              {/* cliente del señor Elvis: de quién es cada vehículo */}
+              {e.de_elvis && <span className="text-xs font-semibold text-marca-oscura">{e.de_andres ? "Del señor Andrés" : "Del señor Elvis"}</span>}
               {/* la cuota la ven todos; lo que debe, solo el administrador */}
               <span className="text-sm">
                 Cuota <b className="num">{formatoSoles(e.cuota)}</b>

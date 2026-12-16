@@ -133,7 +133,7 @@ export function calcularPendientes({ estados, contratos, clientes, motos, docume
       cliente_id: e.cliente_id,
       empresa_id: e.empresa_id,
       empresa: e.empresa,
-      cliente: nombreConElvis(e.cliente, e.de_elvis),
+      cliente: nombreConElvis(e.cliente, e.de_elvis, e.de_andres),
       placa: moto?.placa ?? e.placa,
       color: e.color,
       semanas: e.semanas_atraso,

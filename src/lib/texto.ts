@@ -25,8 +25,11 @@ export const claveBusqueda = (...partes: (string | null | undefined)[]) => parte
 /**
  * Nombre del cliente tal como sale en buscadores y listas: con "(Elvis)" si le pertenece al señor Elvis
  * (primo del dueño; la mayoría son del señor Andrés y no llevan nada). Al buscar "elvis" aparecen todos los suyos.
+ * En las listas que van por vehículo se pasa `deAndres`: un cliente de Elvis puede tener un vehículo que es del
+ * señor Andrés, y ese sale "(Andrés)" (solo cuenta si el cliente es de Elvis).
  */
-export const nombreConElvis = (nombre: string | null | undefined, deElvis?: boolean | null) => `${nombre ?? ""}${deElvis ? " (Elvis)" : ""}`;
+export const nombreConElvis = (nombre: string | null | undefined, deElvis?: boolean | null, deAndres?: boolean | null) =>
+  `${nombre ?? ""}${deElvis ? (deAndres ? " (Andrés)" : " (Elvis)") : ""}`;
 
 /** `true` si la consulta (ya normalizada) aparece en la clave. Consulta vacía = coincide todo. */
 export const coincide = (clave: string, q: string) => !q || clave.indexOf(q) !== -1;

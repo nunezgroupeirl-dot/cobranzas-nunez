@@ -1,9 +1,10 @@
 "use client";
+import { useState } from "react";
 import { textoColor } from "@/lib/colorVehiculo";
 import { numeroWhatsApp } from "@/lib/telefono";
 import { BotonPdfCronograma } from "@/components/reportes/PdfCronograma";
 import { useSesion } from "@/components/layout/Sesion";
-import { Aviso, BotonEnlace, Cargando, Dato, EtiquetaSemaforo, NOMBRE_DOCUMENTO, NOMBRE_ESTADO_CONTRATO, Placa, Tarjeta, formatoFecha, formatoSoles } from "@/components/ui";
+import { Aviso, Boton, BotonEnlace, Cargando, Dato, EtiquetaSemaforo, NOMBRE_DOCUMENTO, NOMBRE_ESTADO_CONTRATO, Placa, Tarjeta, formatoFecha, formatoSoles, mensajeDeError } from "@/components/ui";
 import type { Cliente, Contrato, Cuota, Documento, EstadoCliente, Moto } from "@/types/database";
 import { CronogramaConComprobantes } from "../../contratos/_componentes/ComprobanteAnterior";
 import { Foto } from "./Foto";
@@ -202,6 +203,7 @@ export function TarjetaCronograma({ cliente, empresa, contratos, motos, document
                   {(c.tipo ?? "vehiculo") === "prestamo" ? "dinero" : `${textoPlaca(m)}${textoColor(m?.color) ? ` · ${textoColor(m?.color)}` : ""}`}
                   {c.estado !== "activo" ? ` · ${NOMBRE_ESTADO_CONTRATO[c.estado]}` : ""}
                 </span>
+                {cliente.de_elvis && <span className="text-xs font-semibold text-marca-oscura">{c.de_andres ? "Del señor Andrés" : "Del señor Elvis"}</span>}
               </button>
             );
           })}
@@ -223,6 +225,9 @@ export function TarjetaCronograma({ cliente, empresa, contratos, motos, document
           </Aviso>
         </div>
       )}
+      {contrato && cliente.de_elvis && (
+        <DuenoDelVehiculo contrato={contrato} prestamo={esPrestamo} puedeCambiar={esAdmin && soloLectura !== true && contrato.estado === "activo"} alCambiar={alCambiar} />
+      )}
       {contrato && moto && <VehiculosDelContrato contrato={contrato} principal={moto} motos={motos} />}
       {moto && (
         <details className="mb-4 rounded-xl border border-borde p-3" open={fotosMoto.length > 0}>
@@ -235,6 +240,53 @@ export function TarjetaCronograma({ cliente, empresa, contratos, motos, document
       {contrato && esAdmin && (contrato.capital != null || contrato.fecha_entrega) && <ResumenCapital contrato={contrato} />}
       {cuotas && contrato ? <CronogramaConComprobantes contrato={contrato} cuotas={cuotas} alGuardar={alCambiar} /> : <Cargando variante="cuotas" />}
     </Tarjeta>
+  );
+}
+
+/**
+ * Cliente del señor Elvis: de quién es este vehículo (o préstamo). Por defecto, del señor Elvis; con el botón se marca
+ * que es del señor Andrés y en los buscadores y listas sale "(Andrés)" en vez de "(Elvis)". No toca dinero ni cuotas.
+ */
+function DuenoDelVehiculo({ contrato, prestamo, puedeCambiar, alCambiar }: { contrato: Contrato; prestamo: boolean; puedeCambiar: boolean; alCambiar: () => void }) {
+  const { datos } = useSesion();
+  const [guardando, setGuardando] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const deAndres = !!contrato.de_andres;
+  const este = prestamo ? "Este préstamo" : "Este vehículo";
+  const cambiar = async () => {
+    setGuardando(true);
+    setError(null);
+    try {
+      await datos.marcarDeAndres(contrato.id, !deAndres);
+      alCambiar();
+    } catch (e) {
+      setError(mensajeDeError(e));
+    } finally {
+      setGuardando(false);
+    }
+  };
+  return (
+    <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-borde bg-fondo p-3">
+      <p className="text-sm">
+        {este} es del <b>señor {deAndres ? "Andrés" : "Elvis"}</b>
+        <span className="block text-xs text-tenue">
+          {deAndres ? "Aunque el cliente es de Elvis: en los buscadores sale “(Andrés)”." : "El cliente es de Elvis: en los buscadores sale “(Elvis)”."}
+        </span>
+        {error && <span className="block text-xs font-semibold text-rojo">{error}</span>}
+      </p>
+      {puedeCambiar && (
+        <Boton
+          variante={deAndres ? "primario" : "secundario"}
+          tamano="chico"
+          cargando={guardando}
+          onClick={cambiar}
+          aria-pressed={deAndres}
+          title={deAndres ? `${este} está marcado como del señor Andrés. Toca para quitarlo.` : `Toca si ${este.toLowerCase()} es del señor Andrés.`}
+        >
+          {deAndres ? `✓ ${este} es del señor Andrés` : `${este} es del señor Andrés`}
+        </Boton>
+      )}
+    </div>
   );
 }
 

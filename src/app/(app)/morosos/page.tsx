@@ -66,10 +66,10 @@ export default function PaginaMorosos() {
   const nombreCliente = (m: Moroso) =>
     esAdmin ? (
       <Link href={`/clientes/ficha?id=${m.cliente_id}`} className="font-semibold break-words hover:text-marca hover:underline">
-        {nombreConElvis(m.cliente, m.de_elvis)}
+        {nombreConElvis(m.cliente, m.de_elvis, m.de_andres)}
       </Link>
     ) : (
-      <span className="font-semibold break-words">{nombreConElvis(m.cliente, m.de_elvis)}</span>
+      <span className="font-semibold break-words">{nombreConElvis(m.cliente, m.de_elvis, m.de_andres)}</span>
     );
   const vehiculo = (m: Moroso) =>
     m.tipo === "prestamo" ? (

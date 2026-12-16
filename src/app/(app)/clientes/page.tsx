@@ -185,7 +185,7 @@ export default function PaginaClientes() {
   // clave de búsqueda por fila, calculada solo cuando llegan los datos
   // (con varios vehículos, se busca también por la placa de cada uno)
   const indice = useMemo(
-    () => new Map((filas ?? []).map((f) => [f, claveBusqueda(nombreConElvis(f.cliente, f.de_elvis), f.dni, f.celular, f.celular2, ...(f.vehiculos ?? [f]).flatMap((v) => [v.placa, v.otras_placas, v.moto?.color ?? v.color_vehiculo]))])),
+    () => new Map((filas ?? []).map((f) => [f, claveBusqueda(nombreConElvis(f.cliente, f.de_elvis, f.vehiculos ? false : f.de_andres), f.dni, f.celular, f.celular2, ...(f.vehiculos ?? [f]).flatMap((v) => [v.placa, v.otras_placas, v.moto?.color ?? v.color_vehiculo]))])),
     [filas],
   );
 
@@ -228,9 +228,12 @@ export default function PaginaClientes() {
       titulo: "Cliente",
       celda: (f) =>
         f.numero ? (
-          <span className="pl-4 text-sm font-semibold text-tenue">↳ {f.rotulo ?? `Vehículo ${f.numero}`}</span>
+          <span className="pl-4 text-sm font-semibold text-tenue">
+            ↳ {f.rotulo ?? `Vehículo ${f.numero}`}
+            {f.de_elvis ? (f.de_andres ? " · del señor Andrés" : " · del señor Elvis") : ""}
+          </span>
         ) : (
-          <span className="font-semibold">{nombreConElvis(f.cliente, f.de_elvis)}</span>
+          <span className="font-semibold">{nombreConElvis(f.cliente, f.de_elvis, f.vehiculos ? false : f.de_andres)}</span>
         ),
     },
     { clave: "dni", titulo: "Documento", celda: (f) => (f.dni && !f.numero ? <span className="num">{textoDocumento(f.dni, f.tipo_doc)}</span> : null) },

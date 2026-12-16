@@ -30,7 +30,7 @@ export default function ContratosPorLlenar() {
 
   const { datos: filas, cargando, error } = useCarga(async () => {
     const [contratos, clientes, motos, documentos] = await Promise.all([datos.contratos(), datos.clientes(), datos.motos(), datos.resumenDocumentos()]);
-    const nombre = new Map(clientes.map((c) => [c.id, nombreConElvis(c.nombres, c.de_elvis)]));
+    const delCliente = new Map(clientes.map((c) => [c.id, c]));
     const motoPorId = new Map(motos.map((m) => [m.id, m]));
     const nombreEmpresa = new Map(empresas.map((e) => [e.id, e.nombre]));
     // los que ya tienen el contrato firmado subido ya no hacen falta aquí
@@ -42,7 +42,8 @@ export default function ContratosPorLlenar() {
           contrato_id: c.id,
           empresa_id: c.empresa_id,
           tipo: c.tipo,
-          cliente: nombre.get(c.cliente_id) ?? "",
+          // por contrato: un cliente de Elvis puede tener un vehículo del señor Andrés
+          cliente: nombreConElvis(delCliente.get(c.cliente_id)?.nombres, delCliente.get(c.cliente_id)?.de_elvis, c.de_andres),
           empresa: nombreEmpresa.get(c.empresa_id) ?? "",
           moto: motoPorId.get(c.moto_id),
           entrega: c.fecha_entrega ?? null,

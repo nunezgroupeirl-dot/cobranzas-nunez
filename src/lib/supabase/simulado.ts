@@ -325,6 +325,7 @@ function estadoClientes(s: Estado): EstadoCliente[] {
         frecuencia: con.frecuencia ?? "semanal",
         recordatorio_en: con.recordatorio_en ?? null,
         de_elvis: cli?.de_elvis ?? false,
+        de_andres: con.de_andres ?? false,
         color_vehiculo: moto?.color?.trim() || null,
         otras_placas_color:
           s.motos
@@ -669,6 +670,15 @@ export function crearDatosSimulados(): Datos {
       const c = s.clientes.find((x) => x.id === clienteId);
       if (!c) throw new ErrorDatos("NO_EXISTE", "El cliente no existe.");
       c.de_elvis = deElvis;
+      guardar(s);
+    },
+    async marcarDeAndres(contratoId, deAndres) {
+      await pausa();
+      const s = leer();
+      exigirAdmin(s);
+      const con = s.contratos.find((x) => x.id === contratoId);
+      if (!con) throw new ErrorDatos("NO_EXISTE", "No se encontró el contrato.");
+      con.de_andres = deAndres;
       guardar(s);
     },
     async guardarMoto(m) {

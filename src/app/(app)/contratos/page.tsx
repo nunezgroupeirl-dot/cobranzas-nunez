@@ -33,15 +33,22 @@ export default function PaginaContratos() {
   // búsquedas por id en O(1): con cientos de contratos, .find dentro de cada fila se vuelve lento
   const mapas = useMemo(() => {
     const clientes = new Map((info?.clientes ?? []).map((c) => [c.id, nombreConElvis(c.nombres, c.de_elvis)]));
+    // por contrato: un cliente de Elvis puede tener un vehículo del señor Andrés
+    const delCliente = new Map((info?.clientes ?? []).map((c) => [c.id, c]));
+    const nombreContrato = (c: { cliente_id: string; de_andres?: boolean }) => {
+      const cli = delCliente.get(c.cliente_id);
+      return cli ? nombreConElvis(cli.nombres, cli.de_elvis, c.de_andres) : undefined;
+    };
     const placas = new Map((info?.motos ?? []).map((m) => [m.id, m.placa]));
     const cliente = (id: string | null) => (id ? clientes.get(id) : undefined);
     return {
       clientes,
+      nombreContrato,
       placas,
       motos: new Map((info?.motos ?? []).map((m) => [m.id, m])),
       empresas: new Map((info?.empresas ?? []).map((e) => [e.id, e.nombre])),
       // texto buscable de cada contrato y cada moto, calculado una sola vez
-      claveContrato: new Map((info?.contratos ?? []).map((c) => [c.id, claveBusqueda(cliente(c.cliente_id), placas.get(c.moto_id))])),
+      claveContrato: new Map((info?.contratos ?? []).map((c) => [c.id, claveBusqueda(nombreContrato(c), placas.get(c.moto_id))])),
       claveMoto: new Map((info?.motos ?? []).map((m) => [m.id, claveBusqueda(m.placa, cliente(m.cliente_id))])),
     };
   }, [info]);
@@ -82,7 +89,7 @@ export default function PaginaContratos() {
   );
 
   const colContratos: Columna<Contrato>[] = [
-    { clave: "cliente", titulo: "Cliente", celda: (c) => <span className="font-semibold">{nombreCliente(c.cliente_id)}</span> },
+    { clave: "cliente", titulo: "Cliente", celda: (c) => <span className="font-semibold">{mapas.nombreContrato(c) ?? "—"}</span> },
     {
       clave: "placa",
       titulo: "Vehículo",

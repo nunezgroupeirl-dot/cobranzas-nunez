@@ -21,6 +21,9 @@ export function BuscarOperacion() {
   // color del vehículo por su placa (la búsqueda trae la placa, no el color)
   const { datos: motos } = useCarga(() => datos.motos(), [datos]);
   const colorDe = useMemo(() => new Map((motos ?? []).filter((m) => m.placa).map((m) => [m.placa as string, m.color])), [motos]);
+  // cliente de Elvis con un vehículo del señor Andrés: se reconoce por la placa en sus contratos activos
+  const { datos: estado } = useCarga(() => datos.estadoClientes(), [datos]);
+  const placasDeAndres = useMemo(() => new Set((estado ?? []).filter((e) => e.de_andres && e.placa).map((e) => e.placa as string)), [estado]);
 
   const buscar = async (e: FormEvent) => {
     e.preventDefault();
@@ -82,7 +85,7 @@ export function BuscarOperacion() {
           {res.map((p) => (
             <li key={p.pago_id} className={`rounded-xl border p-4 ${p.anulado ? "border-rojo/40 bg-rojo-suave/30" : "border-borde bg-fondo"}`}>
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="font-bold">{nombreConElvis(p.cliente, !!p.dni && dniElvis.has(p.dni))}</span>
+                <span className="font-bold">{nombreConElvis(p.cliente, !!p.dni && dniElvis.has(p.dni), !!p.placa && placasDeAndres.has(p.placa))}</span>
                 <span className="num font-display text-xl font-bold text-verde">{formatoSoles(p.monto)}</span>
               </div>
               <p className="mt-1 flex flex-wrap items-center gap-2 text-sm">

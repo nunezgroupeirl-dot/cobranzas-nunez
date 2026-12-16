@@ -320,6 +320,10 @@ export function crearDatosReales(): Datos {
     async marcarDeElvis(clienteId, deElvis) {
       lanzar((await sb.from("clientes").update({ de_elvis: deElvis }).eq("id", clienteId)).error);
     },
+    async marcarDeAndres(contratoId, deAndres) {
+      // los contratos solo se cambian con funciones de la base (no hay permiso de escritura directa)
+      lanzar((await sb.rpc("marcar_contrato_de_andres", { p_contrato_id: contratoId, p_de_andres: deAndres })).error);
+    },
     async guardarMoto(m) {
       const { id, ...resto } = m;
       const datos = { ...resto, ...normalizarPlaca(resto.placa, resto.placa_tramite) };
